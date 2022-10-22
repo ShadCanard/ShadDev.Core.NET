@@ -4,9 +4,11 @@ using System.ComponentModel;
 using System.Linq;
 using System.Reflection;
 using System.Security.RightsManagement;
+using System.Threading.Tasks;
 using System.Timers;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 
 using ControlzEx.Theming;
@@ -15,6 +17,8 @@ using DiscordRPC;
 
 using MahApps.Metro.Controls;
 using MahApps.Metro.IconPacks;
+
+using Microsoft.Toolkit.Uwp.Notifications;
 
 using NLog;
 
@@ -496,6 +500,7 @@ namespace System
             _fragments = null;
             if (_rpcClient != null && !_rpcClient.IsDisposed) _rpcClient.Dispose();
             _rpcClient = null;
+            ToastNotificationManagerCompat.Uninstall();
             _app.Shutdown(0);
         }
 
@@ -634,6 +639,74 @@ namespace System
             fly.IsOpen = true;
         }
 
+
+        /// <summary>
+        /// Uses Windows 10 Toast Notification Manager to send Toasts to the User
+        /// </summary>
+        /// <param name="Title">Title of the Toast</param>
+        /// <param name="Content">Content of the Toast</param>
+        /// <param name="ImageURL">Image of the Toast</param>
+        /// <param name="IconURL">Icon replacement of the Toast</param>
+        /// <param name="AudioURL">URL of audio for the notification sound</param>
+        /// <param name="RoundIcon">Icon in Round App or not</param>
+        /// <param name="Buttons">List of Notification Buttons</param>
+        public void SendToastNotification(
+            string? Title = default,
+            string? Content = default,
+            string? ImageURL = default,
+            string? IconURL = default,
+            string? AudioURL = default,
+            bool? RoundIcon = null,
+            List<NotificationButton>? Buttons = null)
+        {
+            ToastContentBuilder builder = new ToastContentBuilder();
+            if (!string.IsNullOrWhiteSpace(Title))
+                builder.AddText(Title);
+
+            if (!string.IsNullOrWhiteSpace(Content))
+                builder.AddText(Content);
+
+            if (!string.IsNullOrWhiteSpace(ImageURL))
+                builder.AddHeroImage(new Uri(ImageURL));
+
+            if (!string.IsNullOrWhiteSpace(IconURL))
+                builder.AddAppLogoOverride(
+                    new Uri(IconURL),
+                    (RoundIcon.HasValue && RoundIcon.Value) ? ToastGenericAppLogoCrop.Circle : ToastGenericAppLogoCrop.Default);
+
+            if (!string.IsNullOrEmpty(AudioURL))
+            {
+                builder.AddAudio(new Uri(AudioURL));
+            }
+
+            if (Buttons != null && Buttons.Count > 0)
+            {
+                Buttons.ForEach(btn =>
+                {
+                    ToastButton toAdd = new ToastButton();
+                    toAdd.SetContent(btn.Content);
+                    if (btn.Arguments != null && btn.Arguments.Count > 0)
+                    {
+                        btn.Arguments.Keys.ToList().ForEach(argKey =>
+                        {
+                            toAdd.AddArgument(argKey, btn.Arguments[argKey]);
+                        });
+                    }
+                    builder.AddButton(toAdd);
+                });
+            }
+            builder.Show();
+        }
+
+        #endregion
+
+        #region Input Methods
+
+        public Point GetMousePositionOnApp()
+        {
+            return Mouse.GetPosition(GetMainWindow());
+        }
+
         #endregion
 
         #region Logs Methods
@@ -751,6 +824,11 @@ namespace System
         private void OnRichPresenceUpdate(object sender, ElapsedEventArgs e)
         {
             _rpcClient.SetPresence(_presence);
+        }
+
+        public Windows.Threading.Dispatcher GetDispatcher()
+        {
+            return _app.Dispatcher;
         }
         #endregion
 

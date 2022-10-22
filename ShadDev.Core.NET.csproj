@@ -1,7 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net6.0-windows</TargetFramework>
+	  <!--<TargetFramework>net6.0-windows</TargetFramework>-->
+	  <TargetFramework>net6.0-windows10.0.17763.0</TargetFramework>
     <Nullable>enable</Nullable>
     <UseWPF>true</UseWPF>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
@@ -10,6 +11,7 @@
     <Company>ShadCanard</Company>
     <PackageProjectUrl>https://github.com/ShadCanard</PackageProjectUrl>
     <IncludeSymbols>False</IncludeSymbols>
+    <UserSecretsId>f3f1bafb-5128-4ba5-8d4d-0d42d05d2b55</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
@@ -18,6 +20,7 @@
     <PackageReference Include="MahApps.Metro.IconPacks.Material" Version="4.11.0" />
     <PackageReference Include="NLog" Version="5.0.4" />
     <PackageReference Include="System.Drawing.Common" Version="6.0.0" />
+	<PackageReference Include="Microsoft.Toolkit.Uwp.Notifications" Version="7.1.2" />
   </ItemGroup>
 
   <ItemGroup>

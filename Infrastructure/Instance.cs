@@ -1,0 +1,759 @@
+﻿using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Linq;
+using System.Reflection;
+using System.Security.RightsManagement;
+using System.Timers;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+using ControlzEx.Theming;
+
+using DiscordRPC;
+
+using MahApps.Metro.Controls;
+using MahApps.Metro.IconPacks;
+
+using NLog;
+
+using ShadDev.Core.NET.Flyouts;
+using ShadDev.Core.NET.Infrastructure;
+using ShadDev.Core.NET.Infrastructure.Attributes;
+using ShadDev.Core.NET.Infrastructure.Exceptions;
+
+using Button = System.Windows.Controls.Button;
+using DiscordButton = DiscordRPC.Button;
+
+namespace System
+{
+    /// <summary>
+    /// Singleton instance of the application
+    /// </summary>
+    public partial class Instance
+    {
+
+        #region Properties
+
+        private static Instance _instance;
+
+        private DiscordRpcClient _rpcClient;
+        private RichPresence _presence;
+
+
+        private List<Window> _win;
+
+        private List<UserControl> _fragments;
+        private List<Page> _pages;
+        private static NLog.Logger logger = NLog.LogManager.GetCurrentClassLogger();
+        private AppSettings _settings;
+        private SourceHelperBase _sourceHelper;
+        private Type _mainWindowType;
+        private string _title;
+        private bool _useSQLite;
+
+        public event EventHandler<NavigationEventArgs> DoNavigate;
+
+        public class NavigationEventArgs : EventArgs
+        {
+            public Type NavigationType { get; set; }
+
+            public Uri NavigationDestination { get; set; }
+
+            public object[] NavigationData { get; set; }
+
+        }
+
+        public void Navigate<T>(object sender, params object[] args) where T : FrameworkElement
+        {
+            DoNavigate?.Invoke(sender,
+                new NavigationEventArgs()
+                { NavigationType = typeof(T).GetNavigationType(), NavigationDestination = typeof(T).GetNavigationUri(), NavigationData = args });
+        }
+
+
+
+        public string GetAppVersion()
+        {
+            Version version = Assembly.GetEntryAssembly().GetName().Version;
+            return string.Format("{0} v{1}.{2}.{3}-{4}", Assembly.GetEntryAssembly().GetName().Name, version.Major, version.Minor, version.Revision, version.Build);
+        }
+
+        private List<IRepository> _repositories;
+        private Application _app;
+        private FlyoutsControl _flyctrl;
+
+        internal string GetCurrentLogFilePath()
+        {
+            return System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Logs", DateTime.Now.Year.ToString(), DateTime.Now.ToString("MM - MMMM"), DateTime.Now.ToString("yyyy-MM-dd") + "_log.log");
+        }
+
+        #endregion
+
+        #region Methods
+
+
+        #region Repository Methods
+
+        public void UseSQLite(bool useSQLite)
+        {
+            _useSQLite = useSQLite;
+        }
+
+        internal bool DoUseSQLite()
+        {
+            return _useSQLite;
+        }
+
+        /// <summary>
+        /// Returns a registered repository. Returns null if none or not initialized.
+        /// </summary>
+        /// <typeparam name="T">Repository Type.</typeparam>
+        /// <returns></returns>
+        public Repository<T> GetRepository<T>()
+        {
+            if (_repositories == null) return default;
+            return (Repository<T>)_repositories.FirstOrDefault(r => r.GetType() == typeof(Repository<T>));
+        }
+
+        /// <summary>
+        /// Creates a repository of type T. 
+        /// </summary>
+        /// <typeparam name="T">The type. Must implement <see cref="FilePathAttribute" /> and <see cref="SerializableAttribute"/> Attribute</typeparam>
+        public Instance CreateRepository<T>()
+        {
+            CreateRepository(typeof(T));
+            return this;
+        }
+
+        /// <summary>
+        /// Creates reposotories of given types
+        /// </summary>
+        /// <param name="inTypes">Types to create</param>
+        public Instance CreateRepository(params Type[] inTypes)
+        {
+            if (_repositories == null) _repositories = new List<IRepository>();
+            foreach (Type type in inTypes)
+            {
+                if (!type.IsSerializable) throw new NotImplementedException(string.Format("Type {0} must be serializable", type.Name));
+                Type repoType = typeof(Repository<>).MakeGenericType(type);
+                if (_repositories.FirstOrDefault(r => r.GetType() == repoType) != null)
+                {
+                    Type AlreadyInitializedExceptionType = typeof(AlreadyInitializedException<>).MakeGenericType(type);
+                    throw (Exception)Activator.CreateInstance(AlreadyInitializedExceptionType, "Repository is already initialized");
+                }
+                _repositories.Add((IRepository)Activator.CreateInstance(repoType));
+            }
+            return this;
+        }
+
+        public void SaveRepositories()
+        {
+            if (_repositories != null)
+                _repositories.ForEach(r => r.SaveEdit());
+        }
+
+        #endregion
+
+        #region Windows And Fragments Methods
+
+        /// <summary>
+        /// Loads a Window from Generic, replaces its content by a Fragment with arguments from Generic
+        /// </summary>
+        /// <typeparam name="TWin">Window type</typeparam>
+        /// <typeparam name="TFrag">Fragment type to load in Window</typeparam>
+        /// <param name="args">Fragment Args</param>
+        /// <returns></returns>
+        public TWin GetWindow<TWin, TFrag>(bool argsForWindow = false, params object[] args) where TWin : Window where TFrag : UserControl
+        {
+            TWin win = null;
+            if (argsForWindow)
+            {
+                win = GetWindow<TWin>(args);
+                win.Content = GetFragment<TFrag>();
+            }
+            else
+            {
+                win = GetWindow<TWin>();
+                win.Content = GetFragment<TFrag>(args);
+            }
+            if (typeof(TFrag).ContainsAttribute<DescriptionAttribute>())
+            {
+                win.Title = typeof(TFrag).GetCustomAttribute<DescriptionAttribute>()?.Description;
+            }
+
+            if (typeof(TFrag).ContainsAttribute<DisposableWindowAttribute>())
+            {
+                DisposableWindowAttribute attr = typeof(TFrag).GetCustomAttribute<DisposableWindowAttribute>();
+                win.Width = attr.Width;
+                win.Height = attr.Height;
+            }
+            else
+            {
+                win.Width = (double)typeof(TWin).GetProperty("Width").GetValue(Activator.CreateInstance<TWin>());
+                win.Height = (double)typeof(TWin).GetProperty("Height").GetValue(Activator.CreateInstance<TWin>());
+            }
+
+            return win;
+        }
+
+        /// <summary>
+        /// Returns a window from Generic. Creates it if not already initialized in.
+        /// </summary>
+        /// <typeparam name="T">Window Type. Must inherit <see cref="Window"/></typeparam>
+        /// <param name="args">Window Arguments. Will always regenerate window if not null</param>
+        /// <returns></returns>
+        public T GetWindow<T>(params object[] args) where T : Window
+        {
+            return GetWindow(typeof(T), args) as T;
+        }
+
+        /// <summary>
+        /// Returns a window from Type. Creates it if not already initialized in.
+        /// </summary>
+        /// <param name="windowType">Window Type. Must inherit <see cref="Window"/></typeparam>
+        /// <param name="args">Window Arguments. Will always regenerate window if not null</param>
+        /// <returns></returns>
+        public Window GetWindow(Type windowType, params object[] args)
+        {
+            //Vérification qu'il s'agit d'un type dérivant de Window ou MetroWindow
+            if (windowType.BaseType != typeof(MetroWindow) && windowType.BaseType != typeof(Window)) throw new ArgumentException("Wanted Type must derivate from Window or MetroWindow !");
+
+            //Adding to Windows list
+            if (_win == null) _win = new List<Window>();
+            if (args?.Length > 0 && _win.SingleOrDefault(t => t.GetType() == windowType) != null)
+            {
+                Window toDelete = _win.Single(t => t.GetType() == windowType);
+                _win.Remove(toDelete);
+            }
+            if (_win.SingleOrDefault(t => t.GetType() == windowType) == null) _win.Add(Activator.CreateInstance(windowType, args) as Window);
+
+            //Ajout de l'évènement de masquage au lieu de la fermeture
+            Window _toReturn = _win.Single(t => t.GetType() == windowType);
+            if (_toReturn.GetType().GetCustomAttributes<DisposeWindowAttribute>().Any())
+            {
+                _toReturn.Closing += new CancelEventHandler((s, t) =>
+                {
+                    if (_win != null && _win.Count > 0)
+                        _win.Remove(_toReturn);
+                });
+            }
+            else
+            {
+                _toReturn.Closing += new CancelEventHandler((s, t) =>
+                {
+                    t.Cancel = true;
+                    try { _toReturn.Hide(); }
+                    catch
+                    {
+                        //Show must go on
+                    }
+                });
+            }
+            return _toReturn;
+        }
+
+        /// <summary>
+        /// Returns a fragment from Generic. Creates it if not already initialized in.
+        /// </summary>
+        /// <typeparam name="T">Fragment Type. Must inherit <see cref="UserControl"/></typeparam>
+        /// <param name="args">Fragment Arguments. Will always regenerate fragment if not null</param>
+        /// <returns></returns>
+        public T GetFragment<T>(params object[] args) where T : FrameworkElement
+        {
+            if (typeof(T).Is(typeof(UserControl)))
+                return GetUserControl(typeof(T), args) as T;
+            else if (typeof(T).Is(typeof(Page)))
+            {
+                return GetPage(typeof(T), args) as T;
+            }
+            else
+                throw new NotImplementedException("Object must be a Page or a UserControl");
+        }
+
+        public void RegisterFragment<T>(UserControl uc) where T : UserControl
+        {
+            if (_fragments == null) _fragments = new List<UserControl>();
+            if (_fragments.OfType<T>().Any())
+            {
+                _fragments.Remove(_fragments.OfType<T>().First());
+            }
+            _fragments.Add(uc);
+        }
+
+        private Page GetPage(Type fragmentType, params object[] args)
+        {
+            if (_pages == null) _pages = new List<Page>();
+            if (args?.Length > 0 && _pages.SingleOrDefault(t => t.GetType() == fragmentType) != null)
+            {
+                Page toDelete = _pages.Single(t => t.GetType() == fragmentType);
+                _pages.Remove(toDelete);
+            }
+            if (_pages.SingleOrDefault(t => t.GetType() == fragmentType) == null) _pages.Add(Activator.CreateInstance(fragmentType, args) as Page);
+            return _pages.Single(t => t.GetType() == fragmentType);
+        }
+
+        /// <summary>
+        /// Returns a fragment from Type. Creates if not already intialized in
+        /// </summary>
+        /// <param name="Type">Fragment Type. Must inherit <see cref="UserControl"/></typeparam>
+        /// <param name="args">Fragment Arguments. Will always regenerate fragment if not null</param>
+        /// <returns></returns>
+        public UserControl GetUserControl(Type fragmentType, params object[] args)
+        {
+            if (_fragments == null) _fragments = new List<UserControl>();
+            if (args?.Length > 0 && _fragments.SingleOrDefault(t => t.GetType() == fragmentType) != null)
+            {
+                UserControl toDelete = _fragments.Single(t => t.GetType() == fragmentType);
+                _fragments.Remove(toDelete);
+            }
+            if (_fragments.SingleOrDefault(t => t.GetType() == fragmentType) == null) _fragments.Add(Activator.CreateInstance(fragmentType, args) as UserControl);
+            return _fragments.Single(t => t.GetType() == fragmentType);
+        }
+
+        /// <summary>
+        /// Sets Main Window. 
+        /// </summary>
+        /// <param name="window">App's Main Window</param>
+        public Instance SetMainWindow(Window window)
+        {
+            if (_win == null) _win = new List<Window>();
+            if (_mainWindowType != null || _win.SingleOrDefault(w => w.GetType() == window.GetType()) != null) throw new AlreadyInitializedException("MainWindow already initialized !");
+            _mainWindowType = window.GetType();
+            _win.Add(window);
+
+            window.Width = 1280;
+            window.Height = 720;
+            window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+
+            window.WindowState = GetSettings<AppSettings>().StartAsMinimized ? WindowState.Minimized : WindowState.Normal;
+            window.Closing += new CancelEventHandler((o, t) => { ShutdownApp(); });
+            if (window is MetroWindow mWin)
+            {
+                if (mWin.Flyouts == null) mWin.Flyouts = new FlyoutsControl();
+                Enum.GetValues(typeof(Position)).Cast<Position>().ToList().ForEach(pos => mWin.Flyouts.Items.Add(new Flyout() { Position = pos }));
+                SetFlyoutControl(mWin.Flyouts);
+                InitializeRightWindowCommands();
+            }
+            if (window.Title == "MainWindow") window.Title = GetTitle() ?? Assembly.GetEntryAssembly().GetName().Name;
+
+            return this;
+        }
+
+        private void InitializeRightWindowCommands()
+        {
+            AddRightWindowCommand(PackIconMaterialKind.Console, "Console", new RoutedEventHandler((sender, e) => Instance.GetInstance().OpenFlyout<ConsoleFragment>(pos: Position.Top, Header: "Console", ClosesOtherFlyouts: true)));
+            AddRightWindowCommand(PackIconMaterialKind.Cog, "Parameters", new RoutedEventHandler((sender, e) => Instance.GetInstance().OpenFlyout<SettingsFragment>(pos: Position.Left, Header: "Parameters", ClosesOtherFlyouts: true)));
+        }
+
+        public void AddRightWindowCommand(PackIconMaterialKind Icon, string Text, RoutedEventHandler eventHandler)
+        {
+
+            Button ParametersButton = new Button();
+
+            PackIconMaterial TextIcon = new PackIconMaterial();
+            TextIcon.Kind = Icon;
+            TextIcon.HorizontalAlignment = HorizontalAlignment.Center;
+            TextIcon.VerticalAlignment = VerticalAlignment.Center;
+
+            TextBlock txtText = new TextBlock();
+            txtText.Text = Text;
+            txtText.Margin = new Thickness(4, 0, 0, 0);
+            txtText.HorizontalAlignment = HorizontalAlignment.Center;
+            txtText.VerticalAlignment = VerticalAlignment.Center;
+
+            StackPanel sp = new StackPanel();
+            sp.Orientation = Orientation.Horizontal;
+            sp.Children.Add(TextIcon);
+            sp.Children.Add(txtText);
+
+            ParametersButton.Content = sp;
+            ParametersButton.Click += eventHandler;
+
+            MetroWindow mWin = (MetroWindow)GetWindow(_mainWindowType);
+            WindowCommands cmd = new WindowCommands();
+            if (mWin.RightWindowCommands != null) cmd = mWin.RightWindowCommands;
+            cmd.Items.Add(ParametersButton);
+            mWin.RightWindowCommands = cmd;
+        }
+
+        public void AddRightWindowCommand(string icon, string Text, RoutedEventHandler eventHandler)
+        {
+            if (Enum.GetNames(typeof(PackIconMaterialKind)).Contains(icon))
+            {
+                AddRightWindowCommand((PackIconMaterialKind)Enum.Parse(typeof(PackIconMaterialKind), icon), Text, eventHandler);
+                return;
+            }
+
+            Button ParametersButton = new Button();
+
+            TextBlock TextIcon = new TextBlock();
+            TextIcon.FontFamily = new FontFamily("Segoe MDL2 Assets");
+            TextIcon.Text = icon;
+            TextIcon.HorizontalAlignment = HorizontalAlignment.Center;
+            TextIcon.VerticalAlignment = VerticalAlignment.Center;
+            TextBlock txtText = new TextBlock();
+            txtText.Text = Text;
+            txtText.Margin = new Thickness(4, 0, 0, 0);
+            txtText.HorizontalAlignment = HorizontalAlignment.Center;
+            txtText.VerticalAlignment = VerticalAlignment.Center;
+
+            StackPanel sp = new StackPanel();
+            sp.Orientation = Orientation.Horizontal;
+            sp.Children.Add(TextIcon);
+            sp.Children.Add(txtText);
+
+            ParametersButton.Content = sp;
+            ParametersButton.Click += eventHandler;
+
+            MetroWindow mWin = (MetroWindow)GetWindow(_mainWindowType);
+            WindowCommands cmd = new WindowCommands();
+            if (mWin.RightWindowCommands != null) cmd = mWin.RightWindowCommands;
+            cmd.Items.Add(ParametersButton);
+            mWin.RightWindowCommands = cmd;
+        }
+
+        public Window OpenDisposableFragment<Fragment, WindowType>(params object[] args) where Fragment : UserControl where WindowType : Window
+        {
+            return OpenDisposableFragment(typeof(Fragment), typeof(WindowType), args);
+        }
+
+        public Window OpenDisposableFragment(Type fragmentType, Type WindowType, params object[] args)
+        {
+            Window window = (Window)Activator.CreateInstance(WindowType);
+            if (fragmentType.GetCustomAttribute<DisposableWindowAttribute>() != null)
+            {
+                DisposableWindowAttribute attribute = fragmentType.GetCustomAttribute<DisposableWindowAttribute>();
+                window.Width = attribute.Width;
+                window.Height = attribute.Height;
+                window.Title = attribute.Title;
+                window.WindowStartupLocation = attribute.StartupLocation;
+            }
+            window.Closing += new CancelEventHandler((sender, target) => { SaveRepositories(); });
+            window.Content = GetUserControl(fragmentType, args);
+            return window;
+        }
+
+        public Window GetMainWindow()
+        {
+            return GetWindow(_mainWindowType);
+        }
+        #endregion
+
+        #region Apps Methods
+
+        /// <summary>
+        /// Returns current implemented and initialized <see cref="Application"/> class.
+        /// </summary>
+        /// <returns></returns>
+        internal Application GetApp()
+        {
+            if (_app == null) throw new NotInitializedException<Application>("App not initialized");
+            return _app;
+        }
+
+        /// <summary>
+        /// Inits the Singleton Core.
+        /// </summary>
+        /// <param name="app">Current app. Must inherit <see cref="Application"/></param>
+        public void Init(Application app)
+        {
+            _app = app;
+
+            #region Logging
+            var config = new NLog.Config.LoggingConfiguration();
+            var logfile = new NLog.Targets.FileTarget("logfile") { FileName = @"Logs\${date:format=yyyy}\${date:format=MM}\${date:format=yyyy-MM-dd}_log.log" };
+            config.AddRule(LogLevel.Trace, LogLevel.Fatal, logfile);
+            NLog.LogManager.Configuration = config;
+
+            #endregion
+
+
+            _app.DispatcherUnhandledException += new System.Windows.Threading.DispatcherUnhandledExceptionEventHandler((t, e) =>
+            {
+                e.Handled = e.Exception.GetType().GetCustomAttribute<FatalExceptionAttribute>() != null;
+                Log(LogLevel.Fatal, e.Exception.Message, e.Exception);
+            });
+
+            RefreshTheme();
+
+            //Adding an Exit Event in case it's not done.
+            _app.Exit += new ExitEventHandler((t, e) =>
+            {
+                ShutdownApp();
+            });
+
+
+        }
+
+        /// <summary>
+        /// Will unload windows and fragments to allow shutting down the application
+        /// </summary>
+        public void ShutdownApp()
+        {
+            _win = null;
+            _fragments = null;
+            if (_rpcClient != null && !_rpcClient.IsDisposed) _rpcClient.Dispose();
+            _rpcClient = null;
+            _app.Shutdown(0);
+        }
+
+        /// <summary>
+        /// Returns Singleton
+        /// </summary>
+        /// <returns></returns>
+        public static Instance GetInstance()
+        {
+            if (_instance == null) _instance = new Instance();
+            return _instance;
+        }
+
+        /// <summary>
+        /// Returns a localized value from Resources
+        /// </summary>
+        /// <param name="resourceKey"></param>
+        /// <returns></returns>
+        public string GetLocalizedStringFromKey(string resourceKey)
+        {
+            string Resource = string.Empty;
+            if (resourceKey.Contains(".") && resourceKey.Contains("Properties.Resources"))
+            {
+                string resourcesPath = resourceKey.Remove(resourceKey.LastIndexOf('.'));
+                var resourceAssembly = AppDomain.CurrentDomain.GetAssemblies().First(ass => ass.GetTypes().Select(typ => typ.FullName).Contains(resourcesPath));
+                Resource = AppDomain.CurrentDomain.GetAssemblies().SelectMany(ass => ass.GetTypes()).FirstOrDefault(t => t.FullName == resourcesPath).GetProperty(resourceKey.Split('.').Last()).GetValue(resourceAssembly).As<string>();
+            }
+            else
+            {
+                //Resource = typeof(Properties.Resources).GetProperty(resourceKey).GetValue(Assembly.GetExecutingAssembly()).As<string>();
+            }
+            return Resource ?? "[UNLOCALIZED]" + resourceKey.Split('.').Last();
+        }
+
+
+        #endregion
+
+        #region SourceHelper Methods
+
+        /// <summary>
+        /// Returns SourceHelper registered File. Must implement <see cref="SourceHelperBase"/>.
+        /// </summary>
+        /// <returns></returns>
+        public SourceHelperBase GetSourceHelper()
+        {
+            return _sourceHelper;
+        }
+
+        public Instance SetSourceHelper(SourceHelperBase sourceHelper)
+        {
+            _sourceHelper = sourceHelper;
+            return this;
+        }
+
+        #endregion
+
+        #region Settings Methods
+
+        /// <summary>
+        /// Tries to load settings. Will load default settings if <see cref="SetSettings{T}"/> hasn't been called yet.
+        /// </summary>
+        /// <returns></returns>
+        public AppSettings GetSettings()
+        {
+            if (_settings == null) _settings = SerializerHelper.Load<AppSettings>();
+#pragma warning disable S2259 // Null pointers should not be dereferenced
+            if (_settings == null) _settings = (AppSettings)Activator.CreateInstance(_settings.GetType());
+#pragma warning restore S2259 // Null pointers should not be dereferenced
+            return _settings;
+        }
+
+        public T GetSettings<T>() where T : AppSettings
+        {
+            return (T)GetSettings();
+        }
+
+        /// <summary>
+        /// Sets app's settings
+        /// </summary>
+        /// <typeparam name="T">AppSettings class. Must inherits <see cref="AppSettings"/></typeparam>
+        public Instance SetSettings<T>() where T : AppSettings
+        {
+            if (!typeof(T).IsSerializable) throw new NotImplementedException("Settings class must be serializable");
+            _settings = SerializerHelper.Load<T>();
+            if (_settings == null) _settings = Activator.CreateInstance<T>();
+
+            return this;
+        }
+
+        #endregion
+
+        #region Flyouts and Notifications Methods
+
+        /// <summary>
+        /// Returns the <see cref="FlyoutsControl"/>. Throws an <see cref="NotInitializedException{T}"/> if not initialized first with <see cref="SetFlyoutControl(FlyoutsControl)"/> method.
+        /// </summary>
+        /// <returns></returns>
+        public FlyoutsControl GetFlyoutControl()
+        {
+            if (_flyctrl == null) throw new NotInitializedException<FlyoutsControl>("FlyoutControl not initialized.");
+            return _flyctrl;
+        }
+
+        /// <summary>
+        /// Sets the <see cref="FlyoutsControl"/> of the current Application
+        /// </summary>
+        /// <param name="flyctrl"></param>
+        public void SetFlyoutControl(FlyoutsControl flyctrl)
+        {
+            _flyctrl = flyctrl;
+        }
+
+        /// <summary>
+        /// Will load a <see cref="Flyout"/> with given Fragment type using <see cref="GetFragment{T}(object[])"/>. Opens or closes (if already opened) it afterwards.
+        /// </summary>
+        /// <typeparam name="T">Fragment type to load in the flyout</typeparam>
+        /// <param name="pos">Flyout position</param>
+        /// <param name="Header">Flyout Header</param>
+        /// <param name="args">Fragment Arguments. Will always regenerate fragment if not null</param>
+        public void OpenFlyout<T>(Position pos = Position.Left, string Header = null, bool ClosesOtherFlyouts = false, params object[] args) where T : UserControl
+        {
+            FlyoutsControl Flyouts = GetFlyoutControl();
+
+            var fly = Flyouts.Items.Cast<Flyout>().First(f => f.Position == pos);
+
+            Flyouts.Items.Cast<Flyout>().ToList().ForEach(f => f.IsOpen = false);
+
+            if (fly.Content?.GetType() == typeof(T))
+            {
+                fly.IsOpen = !fly.IsOpen;
+                return;
+            }
+
+            fly.Header = Header ?? typeof(T).GetCustomAttributes<DescriptionAttribute>().FirstOrDefault()?.Description ?? string.Empty;
+            fly.Content = Instance.GetInstance().GetFragment<T>(args);
+            fly.IsOpen = true;
+        }
+
+        #endregion
+
+        #region Logs Methods
+        /// <summary>
+        /// Registers a log
+        /// </summary>
+        /// <param name="level"><see cref="NLog.LogLevel"/> of the log</param>
+        /// <param name="toLog">Object to log. Will be serialized to string using <see cref="object.ToString()"/> method</param>
+        /// <param name="e">(Facultative) <see cref="Exception"/> to log</param>
+        public void Log(LogLevel level, object toLog, Exception e = null)
+        {
+            if (e != null)
+                logger.Log(level, e, toLog.ToString());
+            else
+                logger.Log(level, toLog.ToString());
+
+            if (level > GetSettings().MinimumLogLevel)
+            {
+                if (e != null)
+                {
+                    GetFragment<ConsoleFragment>().WriteLine(toLog.ToString(), e, level.ToString());
+                }
+                else
+                    GetFragment<ConsoleFragment>().WriteLine(toLog.ToString(), e, level.ToString());
+            }
+        }
+
+        /// <summary>
+        /// Registers a log 
+        /// </summary>
+        /// <param name="Level">Level of log</param>
+        /// <param name="ToLog">Object to log</param>
+        /// <param name="Exception">Exception if any</param>
+        public void Log(string Level, object ToLog, Exception Exception = null) => Log(LogLevel.FromString(Level), ToLog, Exception);
+
+        #endregion
+
+        #region Theming Methods
+
+        /// <summary>
+        /// Returns current theme accotrding to <see cref="AppSettings"/> values (<see cref="AppSettings.AppColor"/> and <see cref="AppSettings.DarkMode"/>)
+        /// </summary>
+        public Theme CurrentTheme
+        {
+            get
+            {
+                return ThemeManager.Current.Themes.Single(th => th.BaseColorScheme == (_settings.DarkMode ? ThemeManager.BaseColorDark : ThemeManager.BaseColorLight) && th.ColorScheme == (_settings.AppColor ?? "Blue"));
+            }
+        }
+
+        /// <summary>
+        /// Refreshes current app's theme according to what's in settings.
+        /// </summary>
+        public void RefreshTheme()
+        {
+            ThemeManager.Current.ChangeTheme(_app, CurrentTheme);
+            SerializerHelper.Save(_settings);
+        }
+
+        public void SetTitle(string title)
+        {
+            _title = title;
+        }
+
+        private string GetTitle()
+        {
+            return _title;
+        }
+
+        public Instance ToggleDarkMode()
+        {
+            _settings.DarkMode = !_settings.DarkMode;
+            RefreshTheme();
+
+            return this;
+        }
+
+        #endregion
+
+        #region Discord RPC
+        public void EnableDiscordRPC(string AppID)
+        {
+            _rpcClient = new DiscordRpcClient(AppID);
+            _rpcClient.Initialize();
+        }
+
+        public Instance SetDiscordPresence(string PresenceMessage, bool WithTimeStamp = false, string presenceAssetLarge = null, string presenceAssetSmall = null)
+        {
+            if (_rpcClient == null) throw new NotInitializedException<DiscordRpcClient>("Discord Rich Presence Client not intialized !");
+            if (_presence == null)
+            {
+                _presence = new RichPresence();
+            }
+            if (_presence.State != PresenceMessage) _presence.WithState(PresenceMessage);
+            if (!string.IsNullOrWhiteSpace(presenceAssetSmall) || !string.IsNullOrWhiteSpace(presenceAssetLarge))
+            {
+                Assets a = new Assets();
+                if (!string.IsNullOrWhiteSpace(presenceAssetSmall))
+                {
+                    a.SmallImageKey = presenceAssetSmall;
+                }
+                if (!string.IsNullOrWhiteSpace(presenceAssetLarge))
+                {
+                    a.LargeImageKey = presenceAssetLarge;
+                }
+                _presence.WithAssets(a);
+            }
+            _presence.WithState(PresenceMessage);
+            if (WithTimeStamp) _presence.WithTimestamps(Timestamps.Now);
+            _rpcClient.SetPresence(_presence);
+
+            return this;
+        }
+
+        private void OnRichPresenceUpdate(object sender, ElapsedEventArgs e)
+        {
+            _rpcClient.SetPresence(_presence);
+        }
+        #endregion
+
+        #endregion
+    }
+}

@@ -1,0 +1,99 @@
+﻿<keys>
+	<commonkeys>
+		<lang value="enu">
+			<key value="ok">
+				OK
+			</key>
+			<key value="cancel">
+				Cancel
+			</key>
+			<key value="yes">
+				Yes
+			</key>
+			<key value="no">
+				No
+			</key>
+			<key value="add">
+				Add
+			</key>
+			<key value="create">
+				Create
+			</key>
+			<key value="edit">
+				Edit
+			</key>
+			<key value="remove">
+				Remove
+			</key>
+			<key value="delete">
+				Delte
+			</key>
+			<key value="quit">
+				Quit
+			</key>
+			<key value="console">
+				Console
+			</key>
+			<key value="parameters">
+				Parameters
+			</key>
+			<key value="save">
+				Save
+			</key>
+			<key value="view">
+				View
+			</key>
+			<key value="new">
+				New
+			</key>
+		</lang>
+		
+		<lang value="fr-FR">
+			<key value="ok">
+				OK
+			</key>
+			<key value="cancel">
+				Annuler
+			</key>
+			<key value="yes">
+				Oui
+			</key>
+			<key value="no">
+				Non
+			</key>
+			<key value="add">
+				Ajouter
+			</key>
+			<key value="create">
+				Créer
+			</key>
+			<key value="edit">
+				Editer
+			</key>
+			<key value="remove">
+				Retirer
+			</key>
+			<key value="delete">
+				Supprimer
+			</key>
+			<key value="quit">
+				Quitter
+			</key>
+			<key value="console">
+				Console
+			</key>
+			<key value="parameters">
+				Paramètres
+			</key>
+			<key value="save">
+				Sauvegarder
+			</key>
+			<key value="view">
+				Voir
+			</key>
+			<key value="new">
+				Nouveau
+			</key>
+		</lang>
+	</commonkeys>
+</keys>

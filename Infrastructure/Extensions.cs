@@ -656,6 +656,59 @@ namespace System
             File.WriteAllBytes(filePath, Data);
         }
 
+        /// <summary>
+        /// Converts a Bitmap to a BitmapSource
+        /// </summary>
+        /// <param name="bitmap"></param>
+        /// <returns></returns>
+        public static BitmapSource ConvertToBitmapSource(this System.Drawing.Bitmap bitmap)
+        {
+            var bitmapData = bitmap.LockBits(
+                new System.Drawing.Rectangle(0, 0, bitmap.Width, bitmap.Height),
+                System.Drawing.Imaging.ImageLockMode.ReadOnly, bitmap.PixelFormat);
+
+            var bitmapSource = BitmapSource.Create(
+                bitmapData.Width, bitmapData.Height,
+                bitmap.HorizontalResolution, bitmap.VerticalResolution,
+                PixelFormats.Bgr24, null,
+                bitmapData.Scan0, bitmapData.Stride * bitmapData.Height, bitmapData.Stride);
+
+            bitmap.UnlockBits(bitmapData);
+
+            return bitmapSource;
+        }
+
+        /// <summary>
+        /// Converts a System.Windows.<see cref="System.Windows.Point"/> to a System.Drawing.<see cref="System.Drawing.Point"/>
+        /// </summary>
+        /// <param name="point"></param>
+        /// <returns></returns>
+        public static System.Drawing.Point ConvertToDrawingPoint(this System.Windows.Point point)
+        {
+            return new Drawing.Point((int)point.X, (int)point.Y);
+        }
+
+        /// <summary>
+        /// Converts a System.Drawing.<see cref="System.Drawing.Point"/> to a System.Windows.<see cref="System.Windows.Point"/>
+        /// </summary>
+        /// <param name="point"></param>
+        /// <returns></returns>
+        public static System.Windows.Point ConvertToWindowsPoint(this System.Drawing.Point point)
+        {
+            return new Windows.Point(point.X, point.Y);
+        }
+
+        public static string FormatTimeSpan(this TimeSpan ts)
+        {
+            string hours = Math.Floor(ts.TotalHours) > 0 ? Math.Floor(ts.TotalHours) + " heure" + (ts.TotalHours > 1 ? "s" : "") : "";
+            string minutes = ts.Minutes > 0 ? ts.Minutes + " minute" + (ts.Minutes > 1 ? "s" : "") : "";
+            string seconds = ts.Seconds > 0 ? ts.Seconds + " seconde" + (ts.Seconds > 1 ? "s" : "") : "";
+
+            string TimeSpanFormat = hours;
+            TimeSpanFormat += (!string.IsNullOrWhiteSpace(minutes) && !string.IsNullOrWhiteSpace(TimeSpanFormat) ? ", " : "") + minutes;
+            TimeSpanFormat += (!string.IsNullOrWhiteSpace(seconds) && !string.IsNullOrWhiteSpace(TimeSpanFormat) ? ", " : "") + seconds;
+            return TimeSpanFormat;
+        }
 
         #endregion
 

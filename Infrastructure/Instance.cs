@@ -19,9 +19,11 @@ using MahApps.Metro.Controls;
 using MahApps.Metro.IconPacks;
 
 using Microsoft.Toolkit.Uwp.Notifications;
+using Microsoft.Win32;
 
 using NLog;
 
+using ShadDev.Core.NET;
 using ShadDev.Core.NET.Flyouts;
 using ShadDev.Core.NET.Infrastructure;
 using ShadDev.Core.NET.Infrastructure.Attributes;
@@ -45,13 +47,13 @@ namespace System
         private DiscordRpcClient _rpcClient;
         private RichPresence _presence;
 
-
         private List<Window> _win;
 
         private List<UserControl> _fragments;
         private List<Page> _pages;
         private static NLog.Logger logger = NLog.LogManager.GetCurrentClassLogger();
         private AppSettings _settings;
+        private ShadLocales _locales;
         private SourceHelperBase _sourceHelper;
         private Type _mainWindowType;
         private string _title;
@@ -464,7 +466,7 @@ namespace System
         public void Init(Application app)
         {
             _app = app;
-
+            _locales = new ShadLocales();
             #region Logging
             var config = new NLog.Config.LoggingConfiguration();
             var logfile = new NLog.Targets.FileTarget("logfile") { FileName = @"Logs\${date:format=yyyy}\${date:format=MM}\${date:format=yyyy-MM-dd}_log.log" };
@@ -521,18 +523,7 @@ namespace System
         /// <returns></returns>
         public string GetLocalizedStringFromKey(string resourceKey)
         {
-            string Resource = string.Empty;
-            if (resourceKey.Contains(".") && resourceKey.Contains("Properties.Resources"))
-            {
-                string resourcesPath = resourceKey.Remove(resourceKey.LastIndexOf('.'));
-                var resourceAssembly = AppDomain.CurrentDomain.GetAssemblies().First(ass => ass.GetTypes().Select(typ => typ.FullName).Contains(resourcesPath));
-                Resource = AppDomain.CurrentDomain.GetAssemblies().SelectMany(ass => ass.GetTypes()).FirstOrDefault(t => t.FullName == resourcesPath).GetProperty(resourceKey.Split('.').Last()).GetValue(resourceAssembly).As<string>();
-            }
-            else
-            {
-                //Resource = typeof(Properties.Resources).GetProperty(resourceKey).GetValue(Assembly.GetExecutingAssembly()).As<string>();
-            }
-            return Resource ?? "[UNLOCALIZED]" + resourceKey.Split('.').Last();
+            return String.Empty; // WIP
         }
 
 
@@ -707,6 +698,30 @@ namespace System
             return Mouse.GetPosition(GetMainWindow());
         }
 
+        public string OpenFile(string FileFilter)
+        {
+
+            OpenFileDialog dialog = new OpenFileDialog();
+            dialog.Filter = string.Format("{0} File|*.{1}", FileFilter, FileFilter.ToLowerInvariant());
+            var res = dialog.ShowDialog();
+            if (res.HasValue && res.Value)
+            {
+                return dialog.FileName;
+            }
+            return string.Empty;
+        }
+
+        public string OpenImage()
+        {
+            OpenFileDialog dialog = new OpenFileDialog();
+            dialog.Filter = FileDialogHelper.GetImageFilter();
+            var res = dialog.ShowDialog();
+            if (res.HasValue && res.Value)
+            {
+                return dialog.FileName;
+            }
+            return string.Empty;
+        }
         #endregion
 
         #region Logs Methods
@@ -762,8 +777,13 @@ namespace System
         /// </summary>
         public void RefreshTheme()
         {
+            if (_mainWindowType != null)
+                GetMainWindow().Cursor = Cursors.Wait;
             ThemeManager.Current.ChangeTheme(_app, CurrentTheme);
             SerializerHelper.Save(_settings);
+
+            if (_mainWindowType != null)
+                GetMainWindow().Cursor = Cursors.Arrow;
         }
 
         public void SetTitle(string title)
@@ -829,6 +849,11 @@ namespace System
         public Windows.Threading.Dispatcher GetDispatcher()
         {
             return _app.Dispatcher;
+        }
+
+        public object OpenFile<T>(string filter)
+        {
+            return SerializerHelper.Load<T>(OpenFile(filter));
         }
         #endregion
 

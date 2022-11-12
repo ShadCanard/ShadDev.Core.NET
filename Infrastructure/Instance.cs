@@ -71,11 +71,12 @@ namespace System
 
         }
 
-        public void Navigate<T>(object sender, params object[] args) where T : FrameworkElement
+        public Instance Navigate<T>(object sender, params object[] args) where T : FrameworkElement
         {
             DoNavigate?.Invoke(sender,
                 new NavigationEventArgs()
                 { NavigationType = typeof(T).GetNavigationType(), NavigationDestination = typeof(T).GetNavigationUri(), NavigationData = args });
+            return _instance;
         }
 
 
@@ -102,9 +103,10 @@ namespace System
 
         #region Repository Methods
 
-        public void UseSQLite(bool useSQLite)
+        public Instance UseSQLite(bool useSQLite)
         {
             _useSQLite = useSQLite;
+            return _instance;
         }
 
         internal bool DoUseSQLite()
@@ -154,10 +156,11 @@ namespace System
             return this;
         }
 
-        public void SaveRepositories()
+        public Instance SaveRepositories()
         {
             if (_repositories != null)
                 _repositories.ForEach(r => r.SaveEdit());
+            return _instance;
         }
 
         #endregion
@@ -278,7 +281,7 @@ namespace System
                 throw new NotImplementedException("Object must be a Page or a UserControl");
         }
 
-        public void RegisterFragment<T>(UserControl uc) where T : UserControl
+        public Instance RegisterFragment<T>(UserControl uc) where T : UserControl
         {
             if (_fragments == null) _fragments = new List<UserControl>();
             if (_fragments.OfType<T>().Any())
@@ -286,6 +289,7 @@ namespace System
                 _fragments.Remove(_fragments.OfType<T>().First());
             }
             _fragments.Add(uc);
+            return _instance;
         }
 
         private Page GetPage(Type fragmentType, params object[] args)
@@ -353,7 +357,7 @@ namespace System
             AddRightWindowCommand(PackIconMaterialKind.Cog, "Parameters", new RoutedEventHandler((sender, e) => Instance.GetInstance().OpenFlyout<SettingsFragment>(pos: Position.Left, Header: "Parameters", ClosesOtherFlyouts: true)));
         }
 
-        public void AddRightWindowCommand(PackIconMaterialKind Icon, string Text, RoutedEventHandler eventHandler)
+        public Instance AddRightWindowCommand(PackIconMaterialKind Icon, string Text, RoutedEventHandler eventHandler)
         {
 
             Button ParametersButton = new Button();
@@ -382,14 +386,15 @@ namespace System
             if (mWin.RightWindowCommands != null) cmd = mWin.RightWindowCommands;
             cmd.Items.Add(ParametersButton);
             mWin.RightWindowCommands = cmd;
+            return _instance;
         }
 
-        public void AddRightWindowCommand(string icon, string Text, RoutedEventHandler eventHandler)
+        public Instance AddRightWindowCommand(string icon, string Text, RoutedEventHandler eventHandler)
         {
             if (Enum.GetNames(typeof(PackIconMaterialKind)).Contains(icon))
             {
                 AddRightWindowCommand((PackIconMaterialKind)Enum.Parse(typeof(PackIconMaterialKind), icon), Text, eventHandler);
-                return;
+                return _instance;
             }
 
             Button ParametersButton = new Button();
@@ -418,6 +423,8 @@ namespace System
             if (mWin.RightWindowCommands != null) cmd = mWin.RightWindowCommands;
             cmd.Items.Add(ParametersButton);
             mWin.RightWindowCommands = cmd;
+
+            return _instance;
         }
 
         public Window OpenDisposableFragment<Fragment, WindowType>(params object[] args) where Fragment : UserControl where WindowType : Window
@@ -463,7 +470,7 @@ namespace System
         /// Inits the Singleton Core.
         /// </summary>
         /// <param name="app">Current app. Must inherit <see cref="Application"/></param>
-        public void Init(Application app)
+        public Instance Init(Application app)
         {
             _app = app;
             _locales = new ShadLocales();
@@ -490,13 +497,13 @@ namespace System
                 ShutdownApp();
             });
 
-
+            return _instance;
         }
 
         /// <summary>
         /// Will unload windows and fragments to allow shutting down the application
         /// </summary>
-        public void ShutdownApp()
+        public Instance ShutdownApp()
         {
             _win = null;
             _fragments = null;
@@ -504,6 +511,8 @@ namespace System
             _rpcClient = null;
             ToastNotificationManagerCompat.Uninstall();
             _app.Shutdown(0);
+
+            return _instance;
         }
 
         /// <summary>
@@ -599,9 +608,10 @@ namespace System
         /// Sets the <see cref="FlyoutsControl"/> of the current Application
         /// </summary>
         /// <param name="flyctrl"></param>
-        public void SetFlyoutControl(FlyoutsControl flyctrl)
+        public Instance SetFlyoutControl(FlyoutsControl flyctrl)
         {
             _flyctrl = flyctrl;
+            return _instance;
         }
 
         /// <summary>
@@ -611,7 +621,7 @@ namespace System
         /// <param name="pos">Flyout position</param>
         /// <param name="Header">Flyout Header</param>
         /// <param name="args">Fragment Arguments. Will always regenerate fragment if not null</param>
-        public void OpenFlyout<T>(Position pos = Position.Left, string Header = null, bool ClosesOtherFlyouts = false, params object[] args) where T : UserControl
+        public Instance OpenFlyout<T>(Position pos = Position.Left, string Header = null, bool ClosesOtherFlyouts = false, params object[] args) where T : UserControl
         {
             FlyoutsControl Flyouts = GetFlyoutControl();
 
@@ -622,12 +632,14 @@ namespace System
             if (fly.Content?.GetType() == typeof(T))
             {
                 fly.IsOpen = !fly.IsOpen;
-                return;
+                return _instance;
             }
 
             fly.Header = Header ?? typeof(T).GetCustomAttributes<DescriptionAttribute>().FirstOrDefault()?.Description ?? string.Empty;
             fly.Content = Instance.GetInstance().GetFragment<T>(args);
             fly.IsOpen = true;
+
+            return _instance;
         }
 
 
@@ -641,7 +653,7 @@ namespace System
         /// <param name="AudioURL">URL of audio for the notification sound</param>
         /// <param name="RoundIcon">Icon in Round App or not</param>
         /// <param name="Buttons">List of Notification Buttons</param>
-        public void SendToastNotification(
+        public Instance SendToastNotification(
             string? Title = default,
             string? Content = default,
             string? ImageURL = default,
@@ -687,6 +699,8 @@ namespace System
                 });
             }
             builder.Show();
+
+            return _instance;
         }
 
         #endregion
@@ -731,7 +745,7 @@ namespace System
         /// <param name="level"><see cref="NLog.LogLevel"/> of the log</param>
         /// <param name="toLog">Object to log. Will be serialized to string using <see cref="object.ToString()"/> method</param>
         /// <param name="e">(Facultative) <see cref="Exception"/> to log</param>
-        public void Log(LogLevel level, object toLog, Exception e = null)
+        public Instance Log(LogLevel level, object toLog, Exception e = null)
         {
             if (e != null)
                 logger.Log(level, e, toLog.ToString());
@@ -747,6 +761,8 @@ namespace System
                 else
                     GetFragment<ConsoleFragment>().WriteLine(toLog.ToString(), e, level.ToString());
             }
+
+            return _instance;
         }
 
         /// <summary>
@@ -755,7 +771,7 @@ namespace System
         /// <param name="Level">Level of log</param>
         /// <param name="ToLog">Object to log</param>
         /// <param name="Exception">Exception if any</param>
-        public void Log(string Level, object ToLog, Exception Exception = null) => Log(LogLevel.FromString(Level), ToLog, Exception);
+        public Instance Log(string Level, object ToLog, Exception Exception = null) => Log(LogLevel.FromString(Level), ToLog, Exception);
 
         #endregion
 
@@ -775,7 +791,7 @@ namespace System
         /// <summary>
         /// Refreshes current app's theme according to what's in settings.
         /// </summary>
-        public void RefreshTheme()
+        public Instance RefreshTheme()
         {
             if (_mainWindowType != null)
                 GetMainWindow().Cursor = Cursors.Wait;
@@ -784,11 +800,15 @@ namespace System
 
             if (_mainWindowType != null)
                 GetMainWindow().Cursor = Cursors.Arrow;
+
+            return _instance;
         }
 
-        public void SetTitle(string title)
+        public Instance SetTitle(string title)
         {
             _title = title;
+
+            return _instance;
         }
 
         private string GetTitle()
@@ -807,10 +827,12 @@ namespace System
         #endregion
 
         #region Discord RPC
-        public void EnableDiscordRPC(string AppID)
+        public Instance EnableDiscordRPC(string AppID)
         {
             _rpcClient = new DiscordRpcClient(AppID);
             _rpcClient.Initialize();
+
+            return _instance;
         }
 
         public Instance SetDiscordPresence(string PresenceMessage, bool WithTimeStamp = false, string presenceAssetLarge = null, string presenceAssetSmall = null)

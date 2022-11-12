@@ -279,7 +279,7 @@ namespace System
         /// <typeparam name="T"></typeparam>
         /// <param name="depObj"></param>
         /// <param name="args"></param>
-        public static void SetContent<T>(this UserControl depObj, params object[] args) where T : UserControl
+        public static void SetObjectContent<T>(this UserControl depObj, params object[] args) where T : UserControl
         {
             depObj.Content = Instance.GetInstance().GetFragment<T>(args);
         }
@@ -703,6 +703,8 @@ namespace System
             string hours = Math.Floor(ts.TotalHours) > 0 ? Math.Floor(ts.TotalHours) + " heure" + (ts.TotalHours > 1 ? "s" : "") : "";
             string minutes = ts.Minutes > 0 ? ts.Minutes + " minute" + (ts.Minutes > 1 ? "s" : "") : "";
             string seconds = ts.Seconds > 0 ? ts.Seconds + " seconde" + (ts.Seconds > 1 ? "s" : "") : "";
+
+            if (ts.TotalSeconds == 0) seconds = "0 seconde";
 
             string TimeSpanFormat = hours;
             TimeSpanFormat += (!string.IsNullOrWhiteSpace(minutes) && !string.IsNullOrWhiteSpace(TimeSpanFormat) ? ", " : "") + minutes;

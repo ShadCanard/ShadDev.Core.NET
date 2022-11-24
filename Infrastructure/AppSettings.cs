@@ -64,6 +64,8 @@ namespace ShadDev.Core.NET.Infrastructure
         public string MinLogLevelString { get; set; } = LogLevel.Trace.Name;
 
         public LogLevel MinimumLogLevel { get { return LogLevel.FromString(MinLogLevelString ?? "Trace"); } set { MinLogLevelString = value.Name; } }
+
+        public bool UseSettingsWindowCommand { get; set; }
         #endregion
 
         /// <summary>
@@ -73,5 +75,7 @@ namespace ShadDev.Core.NET.Infrastructure
         {
             SerializerHelper.Save(this);
         }
+
+
     }
 }

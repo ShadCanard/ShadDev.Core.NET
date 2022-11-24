@@ -13,8 +13,6 @@ namespace ShadDev.Core.NET.Infrastructure
 
     public class EnumDescriptionConverter : IValueConverter
     {
-
-
         private string GetEnumDescription(Enum enumObj)
         {
             if (enumObj == null)

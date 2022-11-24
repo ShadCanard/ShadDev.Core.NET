@@ -41,6 +41,7 @@ namespace ShadDev.Core.NET.Infrastructure.Hamburger
 
         public bool CanGoForward => this.Frame.CanGoForward;
 
+        public void GoBack() => this.Frame.GoBack();
 
         public void GoForward() => this.Frame.GoForward();
 

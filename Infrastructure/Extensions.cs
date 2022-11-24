@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing.Imaging;
@@ -7,7 +8,10 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Resources;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Runtime.Serialization;
+using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -21,6 +25,7 @@ using Microsoft.Win32;
 
 using ShadDev.Core.NET.Infrastructure;
 using ShadDev.Core.NET.Infrastructure.Attributes;
+using ShadDev.Core.NET.Infrastructure.Factory;
 using ShadDev.Core.NET.UserControls;
 
 namespace System
@@ -438,12 +443,22 @@ namespace System
         /// <returns></returns>
         public static async Task<bool> DiscardChanges(this FrameworkElement inUC)
         {
-            return await inUC.ShowMessage("Abandon Modifications","You are about to abandon modifications. Are you sure ?", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
+            return await inUC.ShowMessage("Abandon Modifications", "You are about to abandon modifications. Are you sure ?", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
         }
 
         public static async Task<MessageBoxResult> ShowDelete(this FrameworkElement inUC, string toDelete)
         {
             return await ShowMessage(inUC, "Delete item", string.Format("You are about to delete {0}. Are you sure ?", toDelete));
+        }
+
+        public static T GetFragment<T>(this object obj, params object[] args) where T : UserControl
+        {
+            return Instance.GetInstance().GetFragment<T>(args);
+        }
+
+        public static T GetFactory<T>(this object obj) where T : IFactory
+        {
+            return Instance.GetInstance().GetFactory<T>();
         }
         #endregion
 
@@ -712,6 +727,51 @@ namespace System
             return TimeSpanFormat;
         }
 
+        public static bool IsList(this object o)
+        {
+            if (o == null) return false;
+            return o is IList &&
+                   o.GetType().IsGenericType &&
+                   o.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>));
+        }
+
+        public static bool IsDictionary(this object o)
+        {
+            if (o == null) return false;
+            return o is IDictionary &&
+                   o.GetType().IsGenericType &&
+                   o.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(Dictionary<,>));
+        }
+
+        public static bool SafeContains(this object obj1, object obj2)
+        {
+            if (obj1 == null || obj2 == null) return false;
+
+            bool toReturn = false;
+            if (obj1.IsList())
+            {
+                foreach (object obj in (List<object>)obj1)
+                {
+                    if (obj.SafeContains(obj2))
+                        toReturn = true;
+                }
+            }
+
+            if (obj1.IsDictionary())
+            {
+                Dictionary<object, object> objDict = (Dictionary<object, object>)obj1;
+                foreach (object objKey in objDict.Keys)
+                {
+                    if (objDict[objKey].SafeContains(obj2))
+                        toReturn = true;
+                }
+            }
+            toReturn = obj1.ToString().ToUpperInvariant().Contains(obj2.ToString().ToUpperInvariant());
+            return toReturn;
+        }
+
+
+
         #endregion
 
         #region HamburgerMenu
@@ -733,5 +793,67 @@ namespace System
 
         #endregion
 
+
+        public static bool IsURL(this string inString)
+        {
+            return Uri.IsWellFormedUriString(inString, UriKind.RelativeOrAbsolute);
+        }
+
+        public static bool IsFolder(this string inPath)
+        {
+            System.IO.FileAttributes attr = System.IO.File.GetAttributes(inPath);
+            return ((attr & System.IO.FileAttributes.Directory) == System.IO.FileAttributes.Directory);
+        }
+
+        public static bool IsFile(this string inPath)
+        {
+            System.IO.FileAttributes attr = System.IO.File.GetAttributes(inPath);
+            return !((attr & System.IO.FileAttributes.Directory) == System.IO.FileAttributes.Directory);
+        }
+
+        public static bool IsNetworkDrive(this string inPath)
+        {
+            return System.IO.DriveInfo.GetDrives().Where(d => d.DriveType == System.IO.DriveType.Network).Select(d => d.Name)
+                .Contains(System.IO.Path.GetPathRoot(inPath));
+        }
+
+
+        public static string GetUNCPath(this string inPath)
+        {
+            if (!IsNetworkDrive(inPath))
+            {
+                return inPath;
+            }
+            StringBuilder sb = new StringBuilder(512);
+            int size = sb.Capacity;
+
+            // look for the {LETTER}: combination ...
+            if (inPath.Length > 2 && inPath[1] == ':')
+            {
+                // don't use char.IsLetter here - as that can be misleading
+                // the only valid drive letters are a-z && A-Z.
+                char c = inPath[0];
+                if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))
+                {
+                    int error = WNetGetConnection(inPath.Substring(0, 2),
+                        sb, ref size);
+                    if (error == 0)
+                    {
+                        DirectoryInfo dir = new DirectoryInfo(inPath);
+
+                        string path = System.IO.Path.GetFullPath(inPath)
+                            .Substring(System.IO.Path.GetPathRoot(inPath).Length);
+                        return System.IO.Path.Combine(sb.ToString().TrimEnd(), path);
+                    }
+                }
+            }
+            return inPath;
+        }
+
+        [DllImport("mpr.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern int WNetGetConnection(
+            [MarshalAs(UnmanagedType.LPTStr)] string localName,
+            [MarshalAs(UnmanagedType.LPTStr)] StringBuilder remoteName,
+            ref int length);
     }
 }

@@ -2,6 +2,8 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Media.Imaging;
@@ -25,7 +27,11 @@ namespace ShadDev.Core.NET.Infrastructure
         /// <param name="FileName"></param>
         public void SaveFile(string FileName)
         {
-            DataContent = File.ReadAllBytes(FileName);
+            if (FileName.StartsWith("http"))
+                DataContent = new WebClient().DownloadData(FileName);
+            else
+                DataContent = File.ReadAllBytes(FileName);
+
             DataFileName = Path.GetFileNameWithoutExtension(FileName);
             DataFileExtension = Path.GetExtension(FileName);
         }

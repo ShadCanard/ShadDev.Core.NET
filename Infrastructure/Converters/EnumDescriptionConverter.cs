@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Data;
 
-namespace ShadDev.Core.NET.Infrastructure
+namespace ShadDev.Core.NET.Infrastructure.Converters
 {
 
     public class EnumDescriptionConverter : IValueConverter

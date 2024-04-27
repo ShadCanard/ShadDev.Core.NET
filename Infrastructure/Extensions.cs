@@ -154,17 +154,6 @@ namespace System
         }
 
         /// <summary>
-        /// Casts the object as <typeparamref name="T"/>
-        /// </summary>
-        /// <typeparam name="T">Type to cast in</typeparam>
-        /// <param name="obj"></param>
-        /// <returns></returns>
-        public static T As<T>(this object obj)
-        {
-            return (T)obj;
-        }
-
-        /// <summary>
         /// Recursive type to check Base Type
         /// </summary>
         /// <param name="type">Type to investigate</param>
@@ -770,7 +759,54 @@ namespace System
             return toReturn;
         }
 
+        public static bool SafeAny<TSource>(this IEnumerable<TSource> source, Func<TSource, bool> predicate)
+        {
+            if (source == null) return false;
 
+            if (predicate == null) return false;
+
+            foreach (TSource element in source)
+            {
+                if (predicate(element))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Cast an object as another class
+        /// </summary>
+        /// <typeparam name="T">Object to return</typeparam>
+        /// <param name="obj">Object to cast</param>
+        /// <returns></returns>
+        public static T? As<T>(this object obj) where T : class
+        {
+            return obj as T;
+        }
+
+        /// <summary>
+        /// Tries to cast an object as another class
+        /// </summary>
+        /// <typeparam name="T">Object to return</typeparam>
+        /// <param name="obj">Object to cast</param>
+        /// <param name="objRet">Object to return</param>
+        /// <returns>Succeeded ?</returns>
+        public static bool TryAs<T>(this object obj, out T? objRet) where T : class
+        {
+            try
+            {
+                objRet = obj as T;
+                return true;
+            }
+            catch
+            {
+                objRet = null;
+                return false;
+            }
+        }
 
         #endregion
 
@@ -792,7 +828,6 @@ namespace System
         }
 
         #endregion
-
 
         public static bool IsURL(this string inString)
         {
@@ -816,7 +851,6 @@ namespace System
             return System.IO.DriveInfo.GetDrives().Where(d => d.DriveType == System.IO.DriveType.Network).Select(d => d.Name)
                 .Contains(System.IO.Path.GetPathRoot(inPath));
         }
-
 
         public static string GetUNCPath(this string inPath)
         {

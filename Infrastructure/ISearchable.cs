@@ -17,12 +17,5 @@ namespace ShadDev.Core.NET.Infrastructure
         /// <param name="wordToSearch"></param>
         /// <returns></returns>
         bool Search(string wordToSearch);
-
-        /// <summary>
-        /// Does the object have this ID ?
-        /// </summary>
-        /// <param name="ID"></param>
-        /// <returns></returns>
-        bool ByID(object ID);
     }
 }

@@ -29,14 +29,14 @@ namespace ShadDev.Core.NET.Infrastructure
         /// </summary>
         [Settings(typeof(ComboBox), sourceHelperGetter: "themeColorList")]
         [Description("{RESOURCES}AppColor")]
-        public string AppColor { get; set; } = "Blue";
+        public string AppColor { get; set; } = "Violet";
 
         /// <summary>
         /// Is the app in DarkMode ?
         /// </summary>
         [Settings(typeof(ToggleSwitch))]
         [Description("{RESOURCES}DarkMode")]
-        public bool DarkMode { get; set; }
+        public bool DarkMode { get; set; } = true;
 
         /// <summary>
         /// Is the app starting minimized ?
@@ -65,7 +65,7 @@ namespace ShadDev.Core.NET.Infrastructure
 
         public LogLevel MinimumLogLevel { get { return LogLevel.FromString(MinLogLevelString ?? "Trace"); } set { MinLogLevelString = value.Name; } }
 
-        public bool UseSettingsWindowCommand { get; set; }
+        public bool UseSettingsWindowCommand { get; set; } = true;
         #endregion
 
         /// <summary>

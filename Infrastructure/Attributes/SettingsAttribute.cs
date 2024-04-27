@@ -21,7 +21,7 @@ namespace ShadDev.Core.NET.Infrastructure.Attributes
         /// <param name="category">Category to sort the control</param>
         /// <param name="ControlName">Overrides a Control name. Will use Property Name if not set.</param>
         /// <param name="sourceHelperGetter"><see cref="DescriptionAttribute"/> of a SourceHelper (links a loaded list as a source).</param>
-        public SettingsAttribute(Type controlType, string category = "General", string ControlName = null, string sourceHelperGetter = null, bool IsReadOnly = false, bool IsEnabled = true)
+        public SettingsAttribute(Type controlType, string category = "General", string ControlName = null, string sourceHelperGetter = null, bool IsReadOnly = false, bool IsEnabled = true, double MaxWidth = default)
         {
             Control = (UIElement)Activator.CreateInstance(controlType);
             this.Category = category;
@@ -42,6 +42,10 @@ namespace ShadDev.Core.NET.Infrastructure.Attributes
                 object content = pi.GetValue(sourceHelper);
                 cbx.ItemsSource = content as IEnumerable;
                 cbx.Width = 200;
+            }
+            if(MaxWidth != default)
+            {
+                ((Control)Control).MaxWidth = MaxWidth;
             }
         }
 

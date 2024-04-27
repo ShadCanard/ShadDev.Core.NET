@@ -70,5 +70,11 @@ namespace ShadDev.Core.NET.Infrastructure
 
             return Extensions.Select(ext => "." + ext.ToLowerInvariant()).Contains(DataFileExtension.ToLowerInvariant());
         }
+
+        public bool Search(string wordToSearch)
+        {
+            return DataFileName.SafeContains(wordToSearch)
+                || DataFileExtension.SafeContains(wordToSearch);
+        }
     }
 }

@@ -14,8 +14,7 @@ public sealed class FilePathAttribute : Attribute
     {
         this.filePath = path;
         this.asXml = SerializeAsXml;
-        filePath = filePath.Replace(@"{DATA}\", @"{ROOT}\Data\");
-        filePath = filePath.Replace(@"{ROOT}\", AppDomain.CurrentDomain.BaseDirectory);
+        filePath = filePath.ConvertFilePath();
     }
 
     public string Path

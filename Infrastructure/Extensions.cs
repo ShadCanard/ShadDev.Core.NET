@@ -884,6 +884,14 @@ namespace System
             return inPath;
         }
 
+        public static string ConvertFilePath(this string inPath)
+        {
+            string tempPath = inPath;
+            tempPath = tempPath.Replace(@"{DATA}\", @"{ROOT}\Data\");
+            tempPath = tempPath.Replace(@"{ROOT}\", AppDomain.CurrentDomain.BaseDirectory);
+            return tempPath;
+        }
+
         [DllImport("mpr.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern int WNetGetConnection(
             [MarshalAs(UnmanagedType.LPTStr)] string localName,

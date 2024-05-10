@@ -1,9 +1,9 @@
-#ShadDev.Core FOR .NET Core
+# ShadDev.Core FOR .NET Core
 Contient la librairie WPF pour la création rapide d'applications sous WPF avec MahApps et la gestion commune de toutes les apps ShadCanard
 
 A ajouter à un projet .NET (Framework ou Core)
 
-##Getting Started
+## Getting Started
 Dans App.xaml.cs ajouter
 
 ```cs

@@ -9,14 +9,14 @@ namespace ShadDev.Core.NET.Infrastructure
 {
     public abstract class BaseViewModel<T> : BaseViewModel where T : BaseLabel
     {
-        public T Label { get; set; }
+        public required T Label { get; set; }
 
         public BaseViewModel()
         {
             Load();
         }
 
-        public void Load()
+        public new void Load()
         {
             Label = Activator.CreateInstance<T>();
         }

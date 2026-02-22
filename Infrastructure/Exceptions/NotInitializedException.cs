@@ -10,7 +10,6 @@ namespace ShadDev.Core.NET.Infrastructure.Exceptions
     /// [FATAL] Will shutdown the app.
     /// </summary>
     /// <typeparam name="T">Type already initialized</typeparam>
-    [Serializable]
     [FatalException]
     public class NotInitializedException<T> : Exception
     {
@@ -19,9 +18,5 @@ namespace ShadDev.Core.NET.Infrastructure.Exceptions
         public NotInitializedException() { }
         public NotInitializedException(string message) : base(message) { }
         public NotInitializedException(string message, Exception inner) : base(message, inner) { }
-        
-        protected NotInitializedException(
-          System.Runtime.Serialization.SerializationInfo info,
-          System.Runtime.Serialization.StreamingContext context) : base(info, context) { }
     }
 }

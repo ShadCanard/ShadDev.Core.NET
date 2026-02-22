@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Newtonsoft.Json;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -9,6 +10,7 @@ namespace ShadDev.Core.NET.Infrastructure.Entities
     [Serializable]
     public abstract class Entity<T> : IEntity<T>
     {
+        [JsonProperty("id")]
         public T Id { get; set; }
 
         public abstract bool GetByID(object ID);

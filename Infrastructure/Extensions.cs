@@ -197,6 +197,17 @@ namespace System
             return ImageCodecInfo.GetImageEncoders().Select(c => c.FilenameExtension.ToLowerInvariant()).Aggregate((c1, c2) => c1 + ";" + c2);
         }
 
+        public static BitmapImage ToBitmapImage(this MemoryStream stream)
+        {
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.StreamSource = stream;
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.EndInit();
+            bitmap.Freeze();
+            return bitmap;
+        }
+
         #endregion
 
         #region Attributes
@@ -210,14 +221,9 @@ namespace System
             return inType.GetCustomAttribute<FilePathAttribute>().Path;
         }
 
-        /// <summary>
-        /// Returns the <see cref="FilePathAttribute"/>'s Path attribute of a type if one.
-        /// </summary>
-        /// <param name="inType">Type to load</param>
-        /// <returns></returns>
-        public static bool GetAsXml(this Type inType)
+        public static FileType GetFileType(this Type inType)
         {
-            return inType.GetCustomAttribute<FilePathAttribute>().AsXml;
+            return inType.GetCustomAttribute<FilePathAttribute>().FileType;
         }
 
 
@@ -470,6 +476,10 @@ namespace System
                 pbx.Password = inSettings.controlValue?.ToString();
             else if (inSettings.userControl is SearchBox sbx)
                 sbx.FileName = inSettings.controlValue?.ToString();
+            else if (inSettings.userControl is BrowseFolder bfd)
+                bfd.SelectedFolderPath = inSettings.controlValue?.ToString();
+            else if (inSettings.userControl is BrowseFile bfl)
+                bfl.SelectedFilePath = inSettings.controlValue?.ToString();
             else if (inSettings.userControl is Button btn)
             {
                 btn.Click += (RoutedEventHandler)inSettings.controlValue;

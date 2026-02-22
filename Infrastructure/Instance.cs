@@ -3,16 +3,11 @@
 using DiscordRPC;
 
 using MahApps.Metro.Controls;
-using MahApps.Metro.IconPacks;
-
-using Microsoft.Toolkit.Uwp.Notifications;
 using Microsoft.Win32;
 
 using NAudio.Wave;
 
 using NLog;
-
-using Notifications.Wpf.Core;
 
 using ShadDev.Core.NET;
 using ShadDev.Core.NET.Flyouts;
@@ -20,23 +15,21 @@ using ShadDev.Core.NET.Infrastructure;
 using ShadDev.Core.NET.Infrastructure.Attributes;
 using ShadDev.Core.NET.Infrastructure.Exceptions;
 using ShadDev.Core.NET.Infrastructure.Factory;
-
-using System;
+using SkiaSharp;
+using Svg.Skia;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Security.Cryptography.X509Certificates;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Timers;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-
-using Windows.Foundation.Metadata;
 
 using Button = System.Windows.Controls.Button;
 
@@ -69,7 +62,6 @@ namespace System
         private bool _useSQLite;
         private bool _useConsoleCommand = true;
         private bool _useSettingsCommand = true;
-        private NotificationManager _notificationManager;
 
         public event EventHandler<NavigationEventArgs> DoNavigate;
 
@@ -375,7 +367,7 @@ namespace System
                 if (mWin.Flyouts == null) mWin.Flyouts = new FlyoutsControl();
                 Enum.GetValues(typeof(Position)).Cast<Position>().ToList().ForEach(pos => mWin.Flyouts.Items.Add(new Flyout() { Position = pos }));
                 SetFlyoutControl(mWin.Flyouts);
-                    InitializeRightWindowCommands();
+                InitializeRightWindowCommands();
             }
             if (window.Title == "MainWindow") window.Title = GetTitle() ?? Assembly.GetEntryAssembly().GetName().Name;
 
@@ -396,23 +388,18 @@ namespace System
 
         private void InitializeRightWindowCommands()
         {
-            if(_useConsoleCommand)
+            if (_useConsoleCommand)
             {
-            AddRightWindowCommand(PackIconMaterialKind.Console, "Console", "Console", new RoutedEventHandler((sender, e) => Instance.GetInstance().OpenFlyout<ConsoleFragment>(pos: Position.Top, Header: "Console", ClosesOtherFlyouts: true)));
+                AddRightWindowCommand("Console", "Console", new RoutedEventHandler((sender, e) => Instance.GetInstance().OpenFlyout<ConsoleFragment>(pos: Position.Top, Header: "Console", ClosesOtherFlyouts: true)));
             }
             if (GetSettings().UseSettingsWindowCommand && _useSettingsCommand)
-                AddRightWindowCommand(PackIconMaterialKind.Cog, "Parameters", "Parameters", new RoutedEventHandler((sender, e) => Instance.GetInstance().OpenFlyout<SettingsFragment>(pos: Position.Left, Header: "Parameters", ClosesOtherFlyouts: true)));
+                AddRightWindowCommand("Parameters", "Parameters", new RoutedEventHandler((sender, e) => Instance.GetInstance().OpenFlyout<SettingsFragment>(pos: Position.Left, Header: "Parameters", ClosesOtherFlyouts: true)));
         }
 
-        public Instance AddRightWindowCommand(PackIconMaterialKind Icon, string Text, string Name, RoutedEventHandler eventHandler)
+        public Instance AddRightWindowCommand(string Text, string Name, RoutedEventHandler eventHandler)
         {
 
             Button ParametersButton = new Button();
-
-            PackIconMaterial TextIcon = new PackIconMaterial();
-            TextIcon.Kind = Icon;
-            TextIcon.HorizontalAlignment = HorizontalAlignment.Center;
-            TextIcon.VerticalAlignment = VerticalAlignment.Center;
 
             TextBlock txtText = new TextBlock();
             txtText.Text = Text;
@@ -422,7 +409,6 @@ namespace System
 
             StackPanel sp = new StackPanel();
             sp.Orientation = Orientation.Horizontal;
-            sp.Children.Add(TextIcon);
             sp.Children.Add(txtText);
 
             ParametersButton.Name = Name;
@@ -439,12 +425,6 @@ namespace System
 
         public Instance AddRightWindowCommand(string icon, string Text, string Name, RoutedEventHandler eventHandler)
         {
-            if (Enum.GetNames(typeof(PackIconMaterialKind)).Contains(icon))
-            {
-                AddRightWindowCommand((PackIconMaterialKind)Enum.Parse(typeof(PackIconMaterialKind), icon), Text, Name, eventHandler);
-                return _instance;
-            }
-
             Button ParametersButton = new Button();
 
             TextBlock TextIcon = new TextBlock();
@@ -566,7 +546,6 @@ namespace System
             _fragments = null;
             if (_rpcClient != null && !_rpcClient.IsDisposed) _rpcClient.Dispose();
             _rpcClient = null;
-            ToastNotificationManagerCompat.Uninstall();
             _app.Shutdown(0);
 
             return _instance;
@@ -640,7 +619,6 @@ namespace System
         /// <typeparam name="T">AppSettings class. Must inherits <see cref="AppSettings"/></typeparam>
         public Instance SetSettings<T>() where T : AppSettings
         {
-            if (!typeof(T).IsSerializable) throw new NotImplementedException("Settings class must be serializable");
             _settings = SerializerHelper.Load<T>();
             if (_settings == null) _settings = Activator.CreateInstance<T>();
 
@@ -697,84 +675,6 @@ namespace System
             fly.IsOpen = true;
 
             return _instance;
-        }
-
-
-        /// <summary>
-        /// Uses Windows 10 Toast Notification Manager to send Toasts to the User
-        /// </summary>
-        /// <param name="Title">Title of the Toast</param>
-        /// <param name="Content">Content of the Toast</param>
-        /// <param name="ImageURL">Image of the Toast</param>
-        /// <param name="IconURL">Icon replacement of the Toast</param>
-        /// <param name="AudioURL">URL of audio for the notification sound</param>
-        /// <param name="RoundIcon">Icon in Round App or not</param>
-        /// <param name="Buttons">List of Notification Buttons</param>
-        [Deprecated("Use SendToastNotificationAsync",DeprecationType.Deprecate,1)]
-        public Instance SendToastNotification(
-            string? Title = default,
-            string? Content = default,
-            string? ImageURL = default,
-            string? IconURL = default,
-            string? AudioURL = default,
-            bool? RoundIcon = null,
-            List<NotificationButton>? Buttons = null)
-        {
-            ToastContentBuilder builder = new ToastContentBuilder();
-            if (!string.IsNullOrWhiteSpace(Title))
-                builder.AddText(Title);
-
-            if (!string.IsNullOrWhiteSpace(Content))
-                builder.AddText(Content);
-
-            if (!string.IsNullOrWhiteSpace(ImageURL))
-                builder.AddHeroImage(new Uri(ImageURL));
-
-            if (!string.IsNullOrWhiteSpace(IconURL))
-                builder.AddAppLogoOverride(
-                    new Uri(IconURL),
-                    (RoundIcon.HasValue && RoundIcon.Value) ? ToastGenericAppLogoCrop.Circle : ToastGenericAppLogoCrop.Default);
-
-            if (!string.IsNullOrEmpty(AudioURL))
-            {
-                builder.AddAudio(new Uri(AudioURL));
-            }
-
-            if (Buttons != null && Buttons.Count > 0)
-            {
-                Buttons.ForEach(btn =>
-                {
-                    ToastButton toAdd = new ToastButton();
-                    toAdd.SetContent(btn.Content);
-                    if (btn.Arguments != null && btn.Arguments.Count > 0)
-                    {
-                        btn.Arguments.Keys.ToList().ForEach(argKey =>
-                        {
-                            toAdd.AddArgument(argKey, btn.Arguments[argKey]);
-                        });
-                    }
-                    builder.AddButton(toAdd);
-                });
-            }
-            builder.Show();
-
-            return _instance;
-        }
-
-        public async Task SendToastNotificationAsync(
-            string? Title = default,
-            string Message = default,
-            string? NotificationType = default,
-            TimeSpan? ShownTime = default,
-            Action OnClick = default,
-            Action OnClose = default)
-        {
-            if (_notificationManager == null) _notificationManager = new NotificationManager(Notifications.Wpf.Core.Controls.NotificationPosition.BottomRight);
-            NotificationContent content = new NotificationContent();
-            if (!string.IsNullOrWhiteSpace(Title)) content.Title = Title;
-            if (!string.IsNullOrWhiteSpace(Message)) content.Message = Message;
-            if (!string.IsNullOrWhiteSpace(NotificationType)) content.Type = Enum.Parse<NotificationType>(NotificationType);
-            await _notificationManager.ShowAsync(content: content, expirationTime: ShownTime ?? TimeSpan.MaxValue, onClick: OnClick, onClose: OnClose);
         }
 
 
@@ -1030,6 +930,59 @@ namespace System
                     }
                 }
             });
+        }
+
+        #endregion
+
+        #region Image Methods
+
+        public BitmapImage GetImageFromSVG(string path)
+        {
+            byte[] buffer = null;
+            using (var svg = new SKSvg())
+            using (var stream = new MemoryStream(buffer))
+            {
+                svg.Picture.ToImage(stream, SKColor.Empty, SKEncodedImageFormat.Png, 100, 1f, 1f, SKColorType.Rgba8888, SKAlphaType.Unpremul, SKColorSpace.CreateSrgb());
+                return stream.ToBitmapImage();
+            }
+        }
+
+        public BitmapImage GetImageFromSegoeMDL2Assets(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return null;
+
+            // Create a TextBlock using the Segoe MDL2 Assets font
+            var tb = new TextBlock()
+            {
+                Text = text,
+                FontFamily = new FontFamily("Segoe MDL2 Assets"),
+                FontSize = 32,
+                Foreground = Brushes.Black,
+                Background = Brushes.Transparent,
+                Padding = new Thickness(0),
+                Margin = new Thickness(0)
+            };
+
+            // Measure / arrange to determine proper size
+            tb.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            tb.Arrange(new Rect(tb.DesiredSize));
+
+            int pixelWidth = Math.Max(1, (int)Math.Ceiling(tb.DesiredSize.Width));
+            int pixelHeight = Math.Max(1, (int)Math.Ceiling(tb.DesiredSize.Height));
+
+            var dpi = 96d;
+            var rtb = new RenderTargetBitmap(pixelWidth, pixelHeight, dpi, dpi, PixelFormats.Pbgra32);
+            rtb.Render(tb);
+
+            // Encode to PNG in memory and convert to BitmapImage using existing extension
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(rtb));
+            using (var ms = new MemoryStream())
+            {
+                encoder.Save(ms);
+                ms.Position = 0;
+                return ms.ToBitmapImage();
+            }
         }
 
         #endregion

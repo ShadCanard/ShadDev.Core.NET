@@ -4,7 +4,6 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
-             xmlns:icons="http://metro.mahapps.com/winfx/xaml/iconpacks"
              xmlns:local="clr-namespace:ShadDev.Core.NET.UserControls"
              mc:Ignorable="d" 
              d:DesignHeight="450" d:DesignWidth="800">
@@ -26,9 +25,7 @@
             HorizontalAlignment="Left" 
             Margin="5" 
             VerticalAlignment="Center">
-            
-            <icons:PackIconMaterial Kind="ArrowLeft" />
-            
+                        
         </Button>
         <TextBlock 
             x:Name="txtTitle" 

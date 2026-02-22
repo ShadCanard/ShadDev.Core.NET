@@ -135,7 +135,9 @@ namespace ShadDev.Core.NET.Flyouts
             ((DependencyObject)Content).FindLogicalChildren<TextBox>().ToList().ForEach(chk => chk.TextChanged += SaveAndReloadParameters);
             ((DependencyObject)Content).FindLogicalChildren<PasswordBox>().ToList().ForEach(pbx => pbx.PasswordChanged += SaveAndReloadParameters);
             ((DependencyObject)Content).FindLogicalChildren<SearchBox>().ToList().ForEach(sbx => sbx.OnSearched += SaveAndReloadParameters);
+            ((DependencyObject)Content).FindLogicalChildren<BrowseFolder>().ToList().ForEach(browse => browse.FolderUpdated += SaveAndReloadParameters);
         }
+
 
         /// <summary>
         /// Will save and reload the parameters
@@ -157,6 +159,8 @@ namespace ShadDev.Core.NET.Flyouts
                 _settings.GetType().GetProperties().SingleOrDefault(p => p.Name == sbx.Name).SetValue(_settings, sbx.FileName);
             else if (sender is PasswordBox pbx)
                 _settings.GetType().GetProperties().SingleOrDefault(p => p.Name == pbx.Name).SetValue(_settings, pbx.Password);
+            else if (sender is BrowseFolder browse)
+                _settings.GetType().GetProperties().SingleOrDefault(p => p.Name == browse.Name).SetValue(_settings, browse.SelectedFolderPath);
             _settings.Save();
             //Triggers the SettingsUpdatedEvent to tell everyone there is a change
             SettingsUpdatedEvent?.Invoke(this, _settings);

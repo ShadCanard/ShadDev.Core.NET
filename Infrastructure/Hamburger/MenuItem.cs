@@ -15,6 +15,7 @@ namespace ShadDev.Core.NET.Infrastructure.Hamburger
         public static readonly DependencyProperty NavigationDestinationProperty = DependencyProperty.Register(
           nameof(NavigationDestination), typeof(Uri), typeof(MenuItem), new PropertyMetadata(default(Uri)));
 
+
         public Uri NavigationDestination
         {
             get => (Uri)this.GetValue(NavigationDestinationProperty);

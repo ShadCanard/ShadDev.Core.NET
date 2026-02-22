@@ -9,12 +9,13 @@
 public sealed class FilePathAttribute : Attribute
 {
     readonly string filePath;
-    private readonly bool asXml;
-    public FilePathAttribute(string path, bool SerializeAsXml = false)
+    readonly FileType fileType;
+
+    public FilePathAttribute(string path, FileType fileType = FileType.Json, bool SerializeAsXml = false)
     {
         this.filePath = path;
-        this.asXml = SerializeAsXml;
         filePath = filePath.ConvertFilePath();
+        this.fileType = fileType;
     }
 
     public string Path
@@ -22,8 +23,16 @@ public sealed class FilePathAttribute : Attribute
         get { return filePath; }
     }
 
-    public bool AsXml
+    public FileType FileType
     {
-        get { return asXml; }
+        get { return fileType; }
     }
+}
+
+
+public enum FileType
+{
+    Binary,
+    Xml,
+    Json
 }

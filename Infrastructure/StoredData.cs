@@ -53,8 +53,11 @@ namespace ShadDev.Core.NET.Infrastructure
                 return string.Empty;
         }
 
-        public bool Equals(StoredData other)
+        public bool Equals(StoredData? other)
         {
+            if (other is null)
+                return false;
+                
             return Enumerable.SequenceEqual(DataContent, other.DataContent) &&
                 DataFileName == other.DataFileName &&
                 DataFileExtension == other.DataFileExtension;

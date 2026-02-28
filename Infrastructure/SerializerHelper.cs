@@ -31,7 +31,7 @@ namespace ShadDev.Core.NET.Infrastructure
                 }
                 catch (Exception e)
                 {
-                    Instance.GetInstance().Log(LogLevel.Error, "Unable to find path" + path, e);
+                    BaseInstance.GetInstance().Log(LogLevel.Error, "Unable to find path" + path, e);
                     return;
                 }
             }
@@ -99,7 +99,7 @@ namespace ShadDev.Core.NET.Infrastructure
                 }
                 catch (Exception e)
                 {
-                    Instance.GetInstance().Log(LogLevel.Error, "Unable to find path " + path, e);
+                    BaseInstance.GetInstance().Log(LogLevel.Error, "Unable to find path " + path, e);
                     return default;
                 }
             }
@@ -156,7 +156,7 @@ namespace ShadDev.Core.NET.Infrastructure
                 }
                 catch (Exception e)
                 {
-                    Instance.GetInstance().Log(LogLevel.Error, "Unable to find path" + path, e);
+                    BaseInstance.GetInstance().Log(LogLevel.Error, "Unable to find path" + path, e);
                     return default(T);
                 }
             }
@@ -171,11 +171,11 @@ namespace ShadDev.Core.NET.Infrastructure
                     return toReturn;
                 }
             }
-            catch (Exception ex)
-            {
-                Instance.GetInstance().Log(LogLevel.Error, "Error while loading " + path, ex);
-                return default(T);
-            }
+                catch (Exception ex)
+                {
+                    BaseInstance.GetInstance().Log(LogLevel.Error, "Error while loading " + path, ex);
+                    return default(T);
+                }
         }
 
         /// <summary>
@@ -198,7 +198,7 @@ namespace ShadDev.Core.NET.Infrastructure
                 }
                 catch (Exception e)
                 {
-                    Instance.GetInstance().Log(LogLevel.Error, "Unable to find path" + path, e);
+                    BaseInstance.GetInstance().Log(LogLevel.Error, "Unable to find path" + path, e);
                     return;
                 }
             }
@@ -215,7 +215,7 @@ namespace ShadDev.Core.NET.Infrastructure
                 }
                 catch (Exception e)
                 {
-                    Instance.GetInstance().Log(LogLevel.Error, "cannot serialize", e);
+                    BaseInstance.GetInstance().Log(LogLevel.Error, "cannot serialize", e);
                 }
             }
         }
@@ -289,11 +289,11 @@ namespace ShadDev.Core.NET.Infrastructure
             {
                 SaveTextToFile(jsonString, path);
             }
-            catch (Exception e)
-            {
-                Instance.GetInstance().Log(LogLevel.Error, "Unable to find path", e);
-                return;
-            }
+                catch (Exception e)
+                {
+                    BaseInstance.GetInstance().Log(LogLevel.Error, "Unable to find path", e);
+                    return;
+                }
         }
 
         /// <summary>

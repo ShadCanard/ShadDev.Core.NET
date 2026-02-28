@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace ShadDev.Core.NET
 {
-    internal class ShadLocales
+    public class ShadLocales
     {
         //WIP
     }

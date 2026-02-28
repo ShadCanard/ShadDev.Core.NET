@@ -34,7 +34,7 @@ namespace ShadDev.Core.NET.Infrastructure.Attributes
             }
             if (Control is ComboBox cbx)
             {
-                SourceHelperBase sourceHelper = Instance.GetInstance().GetSourceHelper();
+                SourceHelperBase sourceHelper = ShadDev.Core.NET.Infrastructure.BaseInstance.GetInstance().GetSourceHelper();
                 Type sourceHelperType = sourceHelper.GetType();
                 PropertyInfo[] pis = sourceHelperType.GetProperties();
                 pis = pis.Concat(sourceHelperType.BaseType.GetProperties()).ToArray();

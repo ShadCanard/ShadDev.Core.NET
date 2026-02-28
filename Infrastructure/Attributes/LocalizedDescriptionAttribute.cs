@@ -22,7 +22,7 @@ namespace ShadDev.Core.NET.Infrastructure.Attributes
         {
             get
             {
-                return Instance.GetInstance().GetLocalizedStringFromKey(resourceKey);
+                return ShadDev.Core.NET.Infrastructure.BaseInstance.GetInstance().GetLocalizedStringFromKey(resourceKey);
             }
         }
     }

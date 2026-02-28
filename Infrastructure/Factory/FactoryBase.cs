@@ -21,7 +21,7 @@ namespace ShadDev.Core.NET.Infrastructure.Factory
         {
             get
             {
-                if (_repository == null) _repository = Instance.GetInstance().GetRepository<T>();
+                if (_repository == null) _repository = ShadDev.Core.NET.Infrastructure.BaseInstance.GetInstance().GetRepository<T>();
                 return _repository;
             }
         }

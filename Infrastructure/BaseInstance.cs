@@ -2,7 +2,6 @@
 
 using DiscordRPC;
 
-using MahApps.Metro.Controls;
 using Microsoft.Win32;
 
 using NAudio.Wave;
@@ -10,13 +9,13 @@ using NAudio.Wave;
 using NLog;
 
 using ShadDev.Core.NET;
-using ShadDev.Core.NET.Flyouts;
 using ShadDev.Core.NET.Infrastructure;
 using ShadDev.Core.NET.Infrastructure.Attributes;
 using ShadDev.Core.NET.Infrastructure.Exceptions;
 using ShadDev.Core.NET.Infrastructure.Factory;
 using SkiaSharp;
 using Svg.Skia;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
@@ -31,58 +30,49 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
-using Button = System.Windows.Controls.Button;
-
-namespace System
+namespace ShadDev.Core.NET.Infrastructure
 {
     /// <summary>
     /// Singleton instance of the application
     /// </summary>
-    public partial class Instance
+    public class BaseInstance : IInstance
     {
 
         #region Properties
 
-        private static Instance _instance;
+        protected static BaseInstance _instance;
 
-        private DiscordRpcClient _rpcClient;
-        private RichPresence _presence;
+        protected DiscordRpcClient _rpcClient;
+        protected RichPresence _presence;
 
-        private List<Window> _win;
+        protected List<Window> _win;
 
-        private List<UserControl> _fragments;
-        private List<Page> _pages;
-        private Dictionary<Type, object> _content;
-        private static NLog.Logger logger = NLog.LogManager.GetCurrentClassLogger();
-        private AppSettings _settings;
-        private ShadLocales _locales;
-        private SourceHelperBase _sourceHelper;
-        private Type _mainWindowType;
-        private string _title;
-        private bool _useSQLite;
-        private bool _useConsoleCommand = true;
-        private bool _useSettingsCommand = true;
+        protected List<UserControl> _fragments;
+        protected List<Page> _pages;
+        protected Dictionary<Type, object> _content;
+        protected static NLog.Logger logger = NLog.LogManager.GetCurrentClassLogger();
+        protected AppSettings _settings;
+        protected ShadLocales _locales;
+        protected SourceHelperBase _sourceHelper;
+        protected Type _mainWindowType;
+        protected string _title;
+        protected bool _useSQLite;
+        protected StackRepository _stackRepository;
+        protected List<IRepository> _repositories;
+        protected List<IFactory> _factories;
+        protected Application _app;
+
+        public static BaseInstance GetInstance()
+        {
+            _instance ??= new BaseInstance();
+            return _instance;
+        }
 
         public event EventHandler<NavigationEventArgs> DoNavigate;
 
-        public class NavigationEventArgs : EventArgs
-        {
-            public Type NavigationType { get; set; }
-
-            public Uri NavigationDestination { get; set; }
-
-            public object[] NavigationData { get; set; }
-
-        }
-
         public event EventHandler<DarkModeEventArgs> OnDarkModeToggled;
 
-        public class DarkModeEventArgs : EventArgs
-        {
-            public bool DarkMode { get; set; }
-        }
-
-        public Instance Navigate<T>(object sender, params object[] args) where T : FrameworkElement
+        public BaseInstance Navigate<T>(object sender, params object[] args) where T : FrameworkElement
         {
             DoNavigate?.Invoke(sender,
                 new NavigationEventArgs()
@@ -90,14 +80,9 @@ namespace System
             return _instance;
         }
 
-        private List<IRepository> _repositories;
-        private List<IFactory> _factories;
-        private Application _app;
-        private FlyoutsControl _flyctrl;
-
-        internal string GetCurrentLogFilePath()
+        public string GetCurrentLogFilePath()
         {
-            return System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Logs", DateTime.Now.Year.ToString(), DateTime.Now.ToString("MM - MMMM"), DateTime.Now.ToString("yyyy-MM-dd") + "_log.log");
+            return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Logs", DateTime.Now.Year.ToString(), DateTime.Now.ToString("MM - MMMM"), DateTime.Now.ToString("yyyy-MM-dd") + "_log.log");
         }
 
         #endregion
@@ -107,7 +92,7 @@ namespace System
 
         #region Repository Methods
 
-        public Instance UseSQLite(bool useSQLite)
+        public BaseInstance UseSQLite(bool useSQLite)
         {
             _useSQLite = useSQLite;
             return _instance;
@@ -133,7 +118,7 @@ namespace System
         /// Creates a repository of type T. 
         /// </summary>
         /// <typeparam name="T">The type. Must implement <see cref="FilePathAttribute" /> and <see cref="SerializableAttribute"/> Attribute</typeparam>
-        public Instance CreateRepository<T>()
+        public BaseInstance CreateRepository<T>()
         {
             CreateRepository(typeof(T));
             return this;
@@ -143,7 +128,7 @@ namespace System
         /// Creates reposotories of given types
         /// </summary>
         /// <param name="inTypes">Types to create</param>
-        public Instance CreateRepository(params Type[] inTypes)
+        public BaseInstance CreateRepository(params Type[] inTypes)
         {
             if (_repositories == null) _repositories = new List<IRepository>();
             foreach (Type type in inTypes)
@@ -160,7 +145,7 @@ namespace System
             return this;
         }
 
-        public Instance SaveRepositories()
+        public BaseInstance SaveRepositories()
         {
             if (_repositories != null)
                 _repositories.ForEach(r => r.SaveEdit());
@@ -249,9 +234,6 @@ namespace System
         /// <returns></returns>
         public Window GetWindow(Type windowType, params object[] args)
         {
-            //Vérification qu'il s'agit d'un type dérivant de Window ou MetroWindow
-            if (windowType.BaseType != typeof(MetroWindow) && windowType.BaseType != typeof(Window)) throw new ArgumentException("Wanted Type must derivate from Window or MetroWindow !");
-
             //Adding to Windows list
             if (_win == null) _win = new List<Window>();
             if (args?.Length > 0 && _win.SingleOrDefault(t => t.GetType() == windowType) != null)
@@ -304,7 +286,17 @@ namespace System
                 throw new NotImplementedException("Object must be a Page or a UserControl");
         }
 
-        public Instance RegisterFragment<T>(UserControl uc) where T : UserControl
+        /// <summary>
+        /// Returns the stack repository
+        /// </summary>
+        /// <returns></returns>
+        public StackRepository GetStackRepository()
+        {
+            _stackRepository ??= new StackRepository();
+            return _stackRepository;
+        }
+
+        public BaseInstance RegisterFragment<T>(UserControl uc) where T : UserControl
         {
             if (_fragments == null) _fragments = new List<UserControl>();
             if (_fragments.OfType<T>().Any())
@@ -349,7 +341,7 @@ namespace System
         /// Sets Main Window. 
         /// </summary>
         /// <param name="window">App's Main Window</param>
-        public Instance SetMainWindow(Window window)
+        public BaseInstance SetMainWindow(Window window)
         {
             if (_win == null) _win = new List<Window>();
             if (_mainWindowType != null || _win.SingleOrDefault(w => w.GetType() == window.GetType()) != null) throw new AlreadyInitializedException("MainWindow already initialized !");
@@ -362,97 +354,10 @@ namespace System
 
             window.WindowState = GetSettings<AppSettings>().StartAsMinimized ? WindowState.Minimized : WindowState.Normal;
             window.Closing += new CancelEventHandler((o, t) => { ShutdownApp(); });
-            if (window is MetroWindow mWin)
-            {
-                if (mWin.Flyouts == null) mWin.Flyouts = new FlyoutsControl();
-                Enum.GetValues(typeof(Position)).Cast<Position>().ToList().ForEach(pos => mWin.Flyouts.Items.Add(new Flyout() { Position = pos }));
-                SetFlyoutControl(mWin.Flyouts);
-                InitializeRightWindowCommands();
-            }
+            
             if (window.Title == "MainWindow") window.Title = GetTitle() ?? Assembly.GetEntryAssembly().GetName().Name;
 
             return this;
-        }
-
-        public Instance UseConsoleCommand(bool enable = true)
-        {
-            _useConsoleCommand = enable;
-            return this;
-        }
-
-        public Instance UseSettingsCommand(bool enable = true)
-        {
-            _useSettingsCommand = enable;
-            return this;
-        }
-
-        private void InitializeRightWindowCommands()
-        {
-            if (_useConsoleCommand)
-            {
-                AddRightWindowCommand("Console", "Console", new RoutedEventHandler((sender, e) => Instance.GetInstance().OpenFlyout<ConsoleFragment>(pos: Position.Top, Header: "Console", ClosesOtherFlyouts: true)));
-            }
-            if (GetSettings().UseSettingsWindowCommand && _useSettingsCommand)
-                AddRightWindowCommand("Parameters", "Parameters", new RoutedEventHandler((sender, e) => Instance.GetInstance().OpenFlyout<SettingsFragment>(pos: Position.Left, Header: "Parameters", ClosesOtherFlyouts: true)));
-        }
-
-        public Instance AddRightWindowCommand(string Text, string Name, RoutedEventHandler eventHandler)
-        {
-
-            Button ParametersButton = new Button();
-
-            TextBlock txtText = new TextBlock();
-            txtText.Text = Text;
-            txtText.Margin = new Thickness(4, 0, 0, 0);
-            txtText.HorizontalAlignment = HorizontalAlignment.Center;
-            txtText.VerticalAlignment = VerticalAlignment.Center;
-
-            StackPanel sp = new StackPanel();
-            sp.Orientation = Orientation.Horizontal;
-            sp.Children.Add(txtText);
-
-            ParametersButton.Name = Name;
-            ParametersButton.Content = sp;
-            ParametersButton.Click += eventHandler;
-
-            MetroWindow mWin = (MetroWindow)GetWindow(_mainWindowType);
-            WindowCommands cmd = new WindowCommands();
-            if (mWin.RightWindowCommands != null) cmd = mWin.RightWindowCommands;
-            cmd.Items.Add(ParametersButton);
-            mWin.RightWindowCommands = cmd;
-            return _instance;
-        }
-
-        public Instance AddRightWindowCommand(string icon, string Text, string Name, RoutedEventHandler eventHandler)
-        {
-            Button ParametersButton = new Button();
-
-            TextBlock TextIcon = new TextBlock();
-            TextIcon.FontFamily = new FontFamily("Segoe MDL2 Assets");
-            TextIcon.Text = icon;
-            TextIcon.HorizontalAlignment = HorizontalAlignment.Center;
-            TextIcon.VerticalAlignment = VerticalAlignment.Center;
-            TextBlock txtText = new TextBlock();
-            txtText.Text = Text;
-            txtText.Margin = new Thickness(4, 0, 0, 0);
-            txtText.HorizontalAlignment = HorizontalAlignment.Center;
-            txtText.VerticalAlignment = VerticalAlignment.Center;
-
-            StackPanel sp = new StackPanel();
-            sp.Orientation = Orientation.Horizontal;
-            sp.Children.Add(TextIcon);
-            sp.Children.Add(txtText);
-
-            ParametersButton.Content = sp;
-            ParametersButton.Click += eventHandler;
-
-            MetroWindow mWin = (MetroWindow)GetWindow(_mainWindowType);
-            WindowCommands cmd = new WindowCommands();
-            if (mWin.RightWindowCommands != null) cmd = mWin.RightWindowCommands;
-            cmd.Items.Add(ParametersButton);
-            mWin.RightWindowCommands = cmd;
-
-            return _instance;
         }
 
         public Window OpenDisposableFragment<Fragment, WindowType>(params object[] args) where Fragment : UserControl where WindowType : Window
@@ -481,13 +386,14 @@ namespace System
             return GetWindow(_mainWindowType);
         }
 
-        public Instance UseSettingsWindowCommand(bool Use = true)
+        public BaseInstance UseSettingsWindowCommand(bool Use = true)
         {
             if (_settings == null) SetSettings<AppSettings>();
             GetSettings().UseSettingsWindowCommand = Use;
             GetSettings().Save();
             return this;
         }
+
         #endregion
 
         #region Apps Methods
@@ -506,7 +412,7 @@ namespace System
         /// Inits the Singleton Core.
         /// </summary>
         /// <param name="app">Current app. Must inherit <see cref="Application"/></param>
-        public Instance Init(Application app)
+        public BaseInstance Init(Application app)
         {
             _app = app;
             _locales = new ShadLocales();
@@ -540,7 +446,7 @@ namespace System
         /// <summary>
         /// Will unload windows and fragments to allow shutting down the application
         /// </summary>
-        public Instance ShutdownApp()
+        public BaseInstance ShutdownApp()
         {
             _win = null;
             _fragments = null;
@@ -548,16 +454,6 @@ namespace System
             _rpcClient = null;
             _app.Shutdown(0);
 
-            return _instance;
-        }
-
-        /// <summary>
-        /// Returns Singleton
-        /// </summary>
-        /// <returns></returns>
-        public static Instance GetInstance()
-        {
-            if (_instance == null) _instance = new Instance();
             return _instance;
         }
 
@@ -585,7 +481,7 @@ namespace System
             return _sourceHelper;
         }
 
-        public Instance SetSourceHelper(SourceHelperBase sourceHelper)
+        public BaseInstance SetSourceHelper(SourceHelperBase sourceHelper)
         {
             _sourceHelper = sourceHelper;
             return this;
@@ -617,7 +513,7 @@ namespace System
         /// Sets app's settings
         /// </summary>
         /// <typeparam name="T">AppSettings class. Must inherits <see cref="AppSettings"/></typeparam>
-        public Instance SetSettings<T>() where T : AppSettings
+        public BaseInstance SetSettings<T>() where T : AppSettings
         {
             _settings = SerializerHelper.Load<T>();
             if (_settings == null) _settings = Activator.CreateInstance<T>();
@@ -627,58 +523,6 @@ namespace System
 
         #endregion
 
-        #region Flyouts and Notifications Methods
-
-        /// <summary>
-        /// Returns the <see cref="FlyoutsControl"/>. Throws an <see cref="NotInitializedException{T}"/> if not initialized first with <see cref="SetFlyoutControl(FlyoutsControl)"/> method.
-        /// </summary>
-        /// <returns></returns>
-        public FlyoutsControl GetFlyoutControl()
-        {
-            if (_flyctrl == null) throw new NotInitializedException<FlyoutsControl>("FlyoutControl not initialized.");
-            return _flyctrl;
-        }
-
-        /// <summary>
-        /// Sets the <see cref="FlyoutsControl"/> of the current Application
-        /// </summary>
-        /// <param name="flyctrl"></param>
-        public Instance SetFlyoutControl(FlyoutsControl flyctrl)
-        {
-            _flyctrl = flyctrl;
-            return _instance;
-        }
-
-        /// <summary>
-        /// Will load a <see cref="Flyout"/> with given Fragment type using <see cref="GetFragment{T}(object[])"/>. Opens or closes (if already opened) it afterwards.
-        /// </summary>
-        /// <typeparam name="T">Fragment type to load in the flyout</typeparam>
-        /// <param name="pos">Flyout position</param>
-        /// <param name="Header">Flyout Header</param>
-        /// <param name="args">Fragment Arguments. Will always regenerate fragment if not null</param>
-        public Instance OpenFlyout<T>(Position pos = Position.Left, string Header = null, bool ClosesOtherFlyouts = false, params object[] args) where T : UserControl
-        {
-            FlyoutsControl Flyouts = GetFlyoutControl();
-
-            var fly = Flyouts.Items.Cast<Flyout>().First(f => f.Position == pos);
-
-            Flyouts.Items.Cast<Flyout>().ToList().ForEach(f => f.IsOpen = false);
-
-            if (fly.Content?.GetType() == typeof(T))
-            {
-                fly.IsOpen = !fly.IsOpen;
-                return _instance;
-            }
-
-            fly.Header = Header ?? typeof(T).GetCustomAttributes<DescriptionAttribute>().FirstOrDefault()?.Description ?? string.Empty;
-            fly.Content = Instance.GetInstance().GetFragment<T>(args);
-            fly.IsOpen = true;
-
-            return _instance;
-        }
-
-
-        #endregion
 
         #region Input Methods
 
@@ -723,22 +567,12 @@ namespace System
         /// <param name="level"><see cref="NLog.LogLevel"/> of the log</param>
         /// <param name="toLog">Object to log. Will be serialized to string using <see cref="object.ToString()"/> method</param>
         /// <param name="e">(Facultative) <see cref="Exception"/> to log</param>
-        public Instance Log(LogLevel level, object toLog, Exception e = null)
+        public BaseInstance Log(LogLevel level, object toLog, Exception e = null)
         {
             if (e != null)
                 logger.Log(level, e, toLog.ToString());
             else
                 logger.Log(level, toLog.ToString());
-
-            if (level > GetSettings().MinimumLogLevel)
-            {
-                if (e != null)
-                {
-                    GetFragment<ConsoleFragment>().WriteLine(toLog.ToString(), e, level.ToString());
-                }
-                else
-                    GetFragment<ConsoleFragment>().WriteLine(toLog.ToString(), e, level.ToString());
-            }
 
             return _instance;
         }
@@ -749,7 +583,7 @@ namespace System
         /// <param name="Level">Level of log</param>
         /// <param name="ToLog">Object to log</param>
         /// <param name="Exception">Exception if any</param>
-        public Instance Log(string Level, object ToLog, Exception Exception = null) => Log(LogLevel.FromString(Level), ToLog, Exception);
+        public BaseInstance Log(string Level, object ToLog, Exception Exception = null) => Log(LogLevel.FromString(Level), ToLog, Exception);
 
         #endregion
 
@@ -769,7 +603,7 @@ namespace System
         /// <summary>
         /// Refreshes current app's theme according to what's in settings.
         /// </summary>
-        public Instance RefreshTheme()
+        public BaseInstance RefreshTheme()
         {
             if (_mainWindowType != null)
                 GetMainWindow().Cursor = Cursors.Wait;
@@ -782,7 +616,7 @@ namespace System
             return _instance;
         }
 
-        public Instance SetTitle(string title)
+        public BaseInstance SetTitle(string title)
         {
             _title = title;
 
@@ -794,7 +628,7 @@ namespace System
             return _title ?? Assembly.GetEntryAssembly().GetName().Name ?? "";
         }
 
-        public Instance ToggleDarkMode()
+        public BaseInstance ToggleDarkMode()
         {
             _settings.DarkMode = !_settings.DarkMode;
             RefreshTheme();
@@ -805,7 +639,7 @@ namespace System
         #endregion
 
         #region Discord RPC
-        public Instance EnableDiscordRPC(string AppID)
+        public BaseInstance EnableDiscordRPC(string AppID)
         {
             _rpcClient = new DiscordRpcClient(AppID);
             _rpcClient.Initialize();
@@ -813,7 +647,7 @@ namespace System
             return _instance;
         }
 
-        public Instance SetDiscordPresence(string PresenceMessage, bool WithTimeStamp = false, string presenceAssetLarge = null, string presenceAssetSmall = null)
+        public BaseInstance SetDiscordPresence(string PresenceMessage, bool WithTimeStamp = false, string presenceAssetLarge = null, string presenceAssetSmall = null)
         {
             if (_rpcClient == null) throw new NotInitializedException<DiscordRpcClient>("Discord Rich Presence Client not intialized !");
             if (_presence == null)
@@ -846,7 +680,7 @@ namespace System
             _rpcClient.SetPresence(_presence);
         }
 
-        public Windows.Threading.Dispatcher GetDispatcher()
+        public Dispatcher GetDispatcher()
         {
             return _app.Dispatcher;
         }
@@ -877,7 +711,7 @@ namespace System
         /// </summary>
         /// <param name="content">Content to store</param>
         /// <returns></returns>
-        public Instance SetContent(object content)
+        public BaseInstance SetContent(object content)
         {
             if (_content == null) _content = new Dictionary<Type, object>();
 
@@ -903,7 +737,7 @@ namespace System
         /// </summary>
         /// <typeparam name="T">Type of content to clean</typeparam>
         /// <returns></returns>
-        public Instance ClearContent<T>()
+        public BaseInstance ClearContent<T>()
         {
             _content[typeof(T)] = null;
             if (_content.Count == 0) _content = null;

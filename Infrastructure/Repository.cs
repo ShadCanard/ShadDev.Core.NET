@@ -59,7 +59,7 @@ namespace ShadDev.Core.NET.Infrastructure
         {
             List<T> toLoad = SerializerHelper.Load<List<T>>(typeof(T).GetFilePath());
             if (toLoad != null)
-                Instance.GetInstance().Log(LogLevel.Trace, string.Format("Loading {0} Repository", typeof(T).Name));
+                BaseInstance.GetInstance().Log(LogLevel.Trace, string.Format("Loading {0} Repository", typeof(T).Name));
             return toLoad;
         }
 

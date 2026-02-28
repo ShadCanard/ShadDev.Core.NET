@@ -84,7 +84,7 @@ namespace System
         public static T FindFirstParent<T>(this DependencyObject depObj) where T : DependencyObject
         {
             DependencyObject parent = depObj;
-            if (parent is Page) return Instance.GetInstance().GetMainWindow().As<T>();
+            if (parent is Page) return BaseInstance.GetInstance().GetMainWindow().As<T>();
             if (parent == null) return null;
             if (parent is T) return (T)parent;
             else return LogicalTreeHelper.GetParent(depObj).FindFirstParent<T>();
@@ -105,6 +105,21 @@ namespace System
                 foreach (T childOfChild in FindVisualChildren<T>(child))
                     yield return childOfChild;
             }
+        }
+
+
+        public static T? FindVisualChild<T>(this DependencyObject dep) where T : DependencyObject
+        {
+            if (dep == null) return null;
+
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(dep); i++)
+            {
+                var child = VisualTreeHelper.GetChild(dep, i);
+                if (child is T t) return t;
+                var result = FindVisualChild<T>(child);
+                if (result != null) return result;
+            }
+            return null;
         }
 
         #endregion
@@ -281,7 +296,7 @@ namespace System
         /// <param name="args"></param>
         public static void SetObjectContent<T>(this UserControl depObj, params object[] args) where T : UserControl
         {
-            depObj.Content = Instance.GetInstance().GetFragment<T>(args);
+            depObj.Content = BaseInstance.GetInstance().GetFragment<T>(args);
         }
 
 
@@ -371,9 +386,9 @@ namespace System
                 //FrameworkElement
                 inUC,
                 //Title
-                string.Format(Instance.GetInstance().GetLocalizedStringFromKey(LocalizedTitleKey), LocalizedTitleContent),
+                string.Format(BaseInstance.GetInstance().GetLocalizedStringFromKey(LocalizedTitleKey), LocalizedTitleContent),
                 //Message
-                string.Format(Instance.GetInstance().GetLocalizedStringFromKey(LocalizedMessageKey), LocalizedMessageContent),
+                string.Format(BaseInstance.GetInstance().GetLocalizedStringFromKey(LocalizedMessageKey), LocalizedMessageContent),
                 Buttons: Buttons);
         }
 
@@ -448,12 +463,12 @@ namespace System
 
         public static T GetFragment<T>(this object obj, params object[] args) where T : UserControl
         {
-            return Instance.GetInstance().GetFragment<T>(args);
+            return BaseInstance.GetInstance().GetFragment<T>(args);
         }
 
         public static T GetFactory<T>(this object obj) where T : IFactory
         {
-            return Instance.GetInstance().GetFactory<T>();
+            return BaseInstance.GetInstance().GetFactory<T>();
         }
         #endregion
 
@@ -784,6 +799,40 @@ namespace System
             }
 
             return false;
+        }
+
+        public static BitmapImage? LoadImageFromFile(this string Path)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(Path)) return null;
+
+                if (!File.Exists(Path)) return null;
+
+                var bitmap = new BitmapImage();
+                using (var stream = File.OpenRead(Path))
+                {
+                    bitmap.BeginInit();
+                    bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                    bitmap.StreamSource = stream;
+                    bitmap.EndInit();
+                    bitmap.Freeze();
+                }
+
+                return bitmap;
+            }
+            catch (IOException)
+            {
+                return null;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return null;
+            }
+            catch (NotSupportedException)
+            {
+                return null;
+            }
         }
 
         /// <summary>

@@ -62,6 +62,12 @@ namespace System
         private bool _useSQLite;
         private bool _useConsoleCommand = true;
         private bool _useSettingsCommand = true;
+        private List<IRepository> _repositories;
+        private List<IFactory> _factories;
+        private Application _app;
+        private FlyoutsControl _flyctrl;
+        private StackRepository _stackRepository;
+
 
         public event EventHandler<NavigationEventArgs> DoNavigate;
 
@@ -89,11 +95,6 @@ namespace System
                 { NavigationType = typeof(T).GetNavigationType(), NavigationDestination = typeof(T).GetNavigationUri(), NavigationData = args });
             return _instance;
         }
-
-        private List<IRepository> _repositories;
-        private List<IFactory> _factories;
-        private Application _app;
-        private FlyoutsControl _flyctrl;
 
         internal string GetCurrentLogFilePath()
         {
@@ -557,10 +558,16 @@ namespace System
         /// <returns></returns>
         public static Instance GetInstance()
         {
-            if (_instance == null) _instance = new Instance();
+            _instance ??= new Instance();
             return _instance;
         }
 
+
+        public StackRepository GetStackRepository()
+        {
+            _stackRepository ??= new StackRepository();
+            return _stackRepository;
+        }
         /// <summary>
         /// Returns a localized value from Resources
         /// </summary>

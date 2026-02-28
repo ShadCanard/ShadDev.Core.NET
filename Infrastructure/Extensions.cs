@@ -107,6 +107,21 @@ namespace System
             }
         }
 
+
+        public static T? FindVisualChild<T>(this DependencyObject dep) where T : DependencyObject
+        {
+            if (dep == null) return null;
+
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(dep); i++)
+            {
+                var child = VisualTreeHelper.GetChild(dep, i);
+                if (child is T t) return t;
+                var result = FindVisualChild<T>(child);
+                if (result != null) return result;
+            }
+            return null;
+        }
+
         #endregion
 
         #region Parsing
@@ -784,6 +799,40 @@ namespace System
             }
 
             return false;
+        }
+
+        public static BitmapImage? LoadImageFromFile(this string Path)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(Path)) return null;
+
+                if (!File.Exists(Path)) return null;
+
+                var bitmap = new BitmapImage();
+                using (var stream = File.OpenRead(Path))
+                {
+                    bitmap.BeginInit();
+                    bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                    bitmap.StreamSource = stream;
+                    bitmap.EndInit();
+                    bitmap.Freeze();
+                }
+
+                return bitmap;
+            }
+            catch (IOException)
+            {
+                return null;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return null;
+            }
+            catch (NotSupportedException)
+            {
+                return null;
+            }
         }
 
         /// <summary>
